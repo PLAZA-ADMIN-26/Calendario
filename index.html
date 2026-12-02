@@ -279,6 +279,7 @@ legend{font-size:13px;font-weight:550;color:var(--muted);padding:0 6px}
 .detail h2{font-size:22px;margin:4px 0 6px}
 .detail .tag{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:650;padding:3px 11px 3px 9px;border-radius:99px;background:color-mix(in srgb,var(--c) 18%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 40%,var(--border))}
 .detail .tag i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.detail .ev-who{font-size:19px;font-weight:650;line-height:1.3;margin:-4px 0 8px}
 .detail .meta{display:flex;align-items:center;gap:7px;color:var(--muted);margin-bottom:12px}
 .facts{display:flex;flex-wrap:wrap;gap:8px 16px;padding:12px;border-radius:12px;background:var(--surface-2);margin-bottom:6px}
 .facts div{display:flex;align-items:center;gap:7px;font-weight:550}
@@ -318,7 +319,7 @@ legend{font-size:13px;font-weight:550;color:var(--muted);padding:0 6px}
 .absreg summary::before{content:"▸";color:var(--muted);width:12px}.absreg details[open] summary::before{content:"▾"}
 .absreg summary span{flex:1;min-width:0}.absreg summary small{color:var(--muted);font-weight:500;white-space:nowrap}
 .absline{display:flex;align-items:center;gap:4px;padding:8px 0 8px 20px;border-top:1px solid var(--border)}
-.absline .grow{flex:1;min-width:0}.absline b{display:block;font-size:13.5px;font-weight:600}.absline span{display:block;font-size:13.5px;color:var(--muted)}
+.absline .grow{flex:1;min-width:0}.absline b{display:block;font-size:13.5px;font-weight:600}.absline span{display:block;font-size:13.5px;color:var(--muted)}.absline .absnm{color:var(--danger);font-weight:600}.absline .absx{font-size:12.5px;white-space:pre-line}.absline .absx b{display:inline;font-size:inherit}
 
 /* ----- stampa assenze ----- */
 #printarea{display:none}
@@ -332,7 +333,8 @@ legend{font-size:13px;font-weight:550;color:var(--muted);padding:0 6px}
   #printarea h2 small{font-size:10pt;font-weight:400}
   #printarea table{width:100%;border-collapse:collapse}
   #printarea th,#printarea td{border-bottom:.5pt solid #000;padding:1.5mm 2mm 1.5mm 0;text-align:left;vertical-align:top}
-  #printarea th{font-weight:600;width:38%}
+  #printarea th{font-weight:600;width:34%}
+  #printarea small{font-size:9.5pt;white-space:pre-line}
   #printarea tr{break-inside:avoid}
 }
 
@@ -847,7 +849,9 @@ function titleNames(names) {
   }).sort(byName).join(", ");
 }
 // I nomi brevi vengono salvati con l'evento: così li vede uguali anche chi non può leggere l'elenco della classe.
-const fullTitle = (e) => (studsOf(e.id).length ? S.evLab[e.id] || titleNames(studsOf(e.id)) : e.title);
+const evNames = (e) => (studsOf(e.id).length ? S.evLab[e.id] || titleNames(studsOf(e.id)) : "");
+const hasOwnTitle = (e) => !!e.title && !(evNames(e) && autoTitle(e));
+const fullTitle = (e) => (evNames(e) ? (hasOwnTitle(e) ? `${e.title} – ${evNames(e)}` : evNames(e)) : e.title);
 // Titolo messo in automatico quando si scelgono solo le persone.
 const autoTitle = (e) => e.title === TYPES[e.type]?.label;
 function studentPicker(selected, q = "", searchId = "stq") {
@@ -889,16 +893,28 @@ const absState = () => S.abs || (S.abs = { edit: newDraft({ evId: "?" }), sort: 
 const absId = (date, sub) => `${date}_${sub}`;
 const validDate = (d) => /^20\d\d-\d\d-\d\d$/.test(d || "");
 const absSubName = (r) => S.subjects.find((s) => s.id === r.subjectId)?.name || r.subjectName || (r.subjectId ? "Materia eliminata" : "Senza materia");
+const absEv = (r) => { const e = r.eventId && S.events.find((x) => x.id === r.eventId); return e ? fullTitle(e) : r.eventTitle || ""; };
+// Tutte le informazioni dell'evento collegato (se esiste ancora).
+function absInfo(id) {
+  const r = S.absences.find((x) => x.id === id), e = r?.eventId && S.events.find((x) => x.id === r.eventId);
+  if (!e) return { meta: r ? [r.eventId ? "Evento eliminato" : "", absSubName(r)].filter(Boolean).join(" · ") : "", extra: [] };
+  const t = TYPES[e.type] || TYPES.altro;
+  return {
+    meta: [t.label, e.endDate ? dateRange(e) : "", e.time ? "ore " + timeRange(e) : "", subj(e.subjectId).name].filter(Boolean).join(" · "),
+    extra: [["Argomenti", e.topics], ["Descrizione", e.description], ["Note", e.notes]].filter(([, v]) => v && v.trim()),
+  };
+}
 const nAbs = (n) => `${n} ${n === 1 ? "assente" : "assenti"}`;
 const nTimes = (n) => `${n} ${n === 1 ? "assenza" : "assenze"}`;
 const shortDay = (d) => cap(fmt(d, { weekday: "short", day: "numeric", month: "short", year: "numeric" }));
 const draftOf = (el) => (el.closest("[data-att]").dataset.att === "mod" ? S.mod : absState().edit);
 const draftReady = (d) => d.evId !== "?" && validDate(d.date) && (!!d.sub || !!d.evId);
-const draftRec = (d) => S.absences.find((r) => r.id === absId(d.date, d.sub));
+const recKey = (d) => (d.evId || absId(d.date, d.sub));
+const draftRec = (d) => S.absences.find((r) => r.id === recKey(d));
 const draftFor = (e) => newDraft({ evId: e.id, date: e.date, sub: e.subjectId || "" });
 
 function eventPresence(e) {
-  const rec = S.absences.find((r) => r.id === absId(e.date, e.subjectId || ""));
+  const rec = S.absences.find((r) => r.id === e.id);
   return `<section><h4>Presenze (le vedi solo tu)</h4>${rec ? `<p style="margin-bottom:8px">Assenti: ${esc(rec.students.join(", "))}</p>` : ""}<button class="btn sm primary" data-action="attopen" data-ev="${e.id}">${ic("users", 15)} ${rec ? "Modifica presenze" : "Segna chi è assente"}</button></section>`;
 }
 // Righe "C'è / Assente". Con un evento che ha persone si parte da quelle.
@@ -926,7 +942,7 @@ async function absSave(el) {
   if (!isAdmin()) return;
   const inModal = el.closest("[data-att]").dataset.att === "mod", d = draftOf(el);
   if (!draftReady(d)) return;
-  const id = absId(d.date, d.sub), rec = draftRec(d), students = [...d.absent].sort(byName);
+  const id = recKey(d), rec = draftRec(d), ev = d.evId ? S.events.find((x) => x.id === d.evId) : null, students = [...d.absent].sort(byName);
   if (!students.length) {
     if (rec) { await actions.absdel({ dataset: { id } }); return; }
     toast("Tutti presenti: non c'è nulla da registrare."); return;
@@ -934,7 +950,7 @@ async function absSave(el) {
   d.dirty = false;
   if (inModal) closeModal();
   try {
-    await setDoc(doc(db, "absences", id), { date: d.date, subjectId: d.sub, subjectName: d.sub ? (S.subjects.find((s) => s.id === d.sub)?.name || rec?.subjectName || "Materia eliminata") : "Senza materia", students, updatedBy: S.user.uid, updatedAt: serverTimestamp() });
+    await setDoc(doc(db, "absences", id), { date: d.date, subjectId: d.sub, subjectName: d.sub ? (S.subjects.find((s) => s.id === d.sub)?.name || rec?.subjectName || "Materia eliminata") : "Senza materia", ...(d.evId ? { eventId: d.evId, eventTitle: ev ? fullTitle(ev) : rec?.eventTitle || "" } : {}), students, updatedBy: S.user.uid, updatedAt: serverTimestamp() });
     toast(`Salvato: ${nAbs(students.length)}`);
   } catch (err) { d.dirty = true; d.absent = students; render(); fail(err); }
 }
@@ -944,7 +960,7 @@ function absRows() {
   const a = absState();
   return S.absences.filter((r) => (!a.fsub || absSubName(r) === a.fsub) &&
     (a.mode === "day" ? r.date === a.day : a.mode === "range" ? (!a.from || r.date >= a.from) && (!a.to || r.date <= a.to) : true))
-    .flatMap((r) => r.students.filter((n) => !a.fwho || n === a.fwho).map((who) => ({ id: r.id, date: r.date, sub: absSubName(r), who })));
+    .flatMap((r) => r.students.filter((n) => !a.fwho || n === a.fwho).map((who) => ({ id: r.id, date: r.date, sub: absSubName(r), ev: absEv(r), who })));
 }
 // Gruppi per data, materia o persona; dentro, una riga per lezione.
 function absGroups(rows, sort) {
@@ -953,13 +969,13 @@ function absGroups(rows, sort) {
   rows.forEach((r) => (m.get(groupKey(r)) || m.set(groupKey(r), []).get(groupKey(r))).push(r));
   return [...m.entries()].sort((x, y) => (sort === "date" ? y[0].localeCompare(x[0]) : byName(x[0], y[0]))).map(([key, list]) => {
     const lines = new Map();
-    list.forEach((r) => (lines.get(r.id) || lines.set(r.id, { id: r.id, date: r.date, sub: r.sub, who: [] }).get(r.id)).who.push(r.who));
+    list.forEach((r) => (lines.get(r.id) || lines.set(r.id, { id: r.id, date: r.date, sub: r.sub, ev: r.ev, who: [] }).get(r.id)).who.push(r.who));
     const ordered = [...lines.values()].sort((x, y) => y.date.localeCompare(x.date) || byName(x.sub, y.sub));
     return {
       key, title: sort === "date" ? longDate(key) : key, count: list.length,
       lines: ordered.map((l) => ({ id: l.id,
-        main: sort === "date" ? l.sub : sort === "sub" ? shortDay(l.date) : `${shortDay(l.date)} · ${l.sub}`,
-        names: sort === "person" ? "" : l.who.sort(byName).join(", ") })),
+        main: [sort === "date" ? l.sub : sort === "sub" ? shortDay(l.date) : `${shortDay(l.date)} · ${l.sub}`, l.ev].filter(Boolean).join(" · "),
+        names: sort === "person" ? "" : l.who.sort(byName).join(", "), ...absInfo(l.id) })),
     };
   });
 }
@@ -971,7 +987,7 @@ function absListBody() {
   <section class="card absreg">${groups.map((g, i) => {
     const k = `${a.sort}|${g.key}`, open = a.open[k] ?? (groups.length === 1 || (a.sort === "date" && i === 0));
     return `<details data-k="${esc(k)}" ${open ? "open" : ""}><summary><span>${esc(g.title)}</span><small>${nTimes(g.count)}</small></summary>
-      ${g.lines.map((l) => `<div class="absline"><div class="grow"><b>${esc(l.main)}</b>${l.names ? `<span>${esc(l.names)}</span>` : ""}</div>
+      ${g.lines.map((l) => `<div class="absline"><div class="grow"><b>${esc(l.main)}</b>${l.names ? `<span class="absnm">Assenti: ${esc(l.names)}</span>` : ""}${l.meta ? `<span>${esc(l.meta)}</span>` : ""}${l.extra.map(([k, v]) => `<span class="absx"><b>${k}:</b> ${esc(v)}</span>`).join("")}</div>
         <button class="icon-btn sm" data-action="absedit" data-id="${esc(l.id)}" aria-label="Modifica" title="Modifica">${ic("edit", 15)}</button>
         <button class="icon-btn sm" data-action="absprint" data-id="${esc(l.id)}" aria-label="Stampa questa lezione" title="Stampa">${ic("download", 15)}</button></div>`).join("")}</details>`;
   }).join("")}</section>`;
@@ -1025,9 +1041,9 @@ function clearPrint() { $("#printarea")?.remove(); document.body.classList.remov
 function printAbsences(id) {
   if (!isAdmin()) return;
   const a = absState(), rec = id ? S.absences.find((r) => r.id === id) : null;
-  const rows = rec ? rec.students.map((who) => ({ id, date: rec.date, sub: absSubName(rec), who })) : absRows();
+  const rows = rec ? rec.students.map((who) => ({ id, date: rec.date, sub: absSubName(rec), ev: absEv(rec), who })) : absRows();
   if (!rows.length) { toast("Nessuna assenza da stampare."); return; }
-  const sort = rec ? "sub" : a.sort;
+  const sort = rec ? "sub" : a.sort; // una sola lezione: titolo = materia
   const day = (d) => fmt(d, { day: "numeric", month: "long", year: "numeric" });
   const period = rec ? longDate(rec.date) : a.mode === "day" && a.day ? longDate(a.day) : a.mode === "range" && (a.from || a.to) ? [a.from && `dal ${day(a.from)}`, a.to && `al ${day(a.to)}`].filter(Boolean).join(" ") : "tutte le date";
   const subject = rec ? absSubName(rec) : a.fsub || "tutte le materie";
@@ -1036,7 +1052,7 @@ function printAbsences(id) {
   el.id = "printarea";
   el.innerHTML = `<style>@page{size:A4;margin:16mm}@media print{:root,:root[data-theme]{color-scheme:light!important;background:#fff!important}}</style><h1>Elenco assenti</h1>
     <p class="pmeta">${esc(cls())}<br><b>Materia:</b> ${esc(subject)}<br><b>Data:</b> ${esc(period)}${!rec && a.fwho ? `<br><b>Studente:</b> ${esc(a.fwho)}` : ""}</p>
-    ${absGroups(rows, sort).map((g) => `<h2>${esc(g.title)} <small>(${nTimes(g.count)})</small></h2><table>${g.lines.map((l) => `<tr><th>${esc(l.main)}</th><td>${esc(l.names)}</td></tr>`).join("")}</table>`).join("")}`;
+    ${absGroups(rows, sort).map((g) => `<h2>${esc(g.title)} <small>(${nTimes(g.count)})</small></h2><table>${g.lines.map((l) => `<tr><th>${esc(l.main)}</th><td>${l.names ? `<b>Assenti: ${esc(l.names)}</b><br>` : ""}${esc(l.meta)}${l.extra.map(([k, v]) => `<br><small><b>${k}:</b> ${esc(v)}</small>`).join("")}</td></tr>`).join("")}</table>`).join("")}`;
   document.body.append(el);
   document.body.classList.add("print-abs");
   window.print();
@@ -1385,7 +1401,7 @@ function eventDetail(id) {
   const links = (e.links || []).filter((l) => /^https?:\/\//i.test(l.url));
   openModal(`<div class="detail" style="--c:${s.color}">
     <div class="sheet-h"><span class="tag"><i></i>${esc(s.name)}</span><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
-    <h2>${esc(fullTitle(e))}</h2><p class="meta">${ic(t.icon, 16)} ${t.label}${studsOf(e.id).length && !autoTitle(e) ? ` · ${esc(e.title)}` : ""}</p>
+    <h2>${esc(evNames(e) && hasOwnTitle(e) ? e.title : fullTitle(e))}</h2>${evNames(e) && hasOwnTitle(e) ? `<p class="ev-who">${esc(evNames(e))}</p>` : ""}<p class="meta">${ic(t.icon, 16)} ${t.label}</p>
     <div class="facts"><div>${ic("cal", 16)} ${e.endDate ? `Da ${longDate(e.date)}<br>a ${longDate(e.endDate)}` : longDate(e.date)}</div>${e.time ? `<div>${ic("clock", 16)} ${esc(timeRange(e))}</div>` : ""}<div>${e.endDate && e.date <= todayStr() && e.endDate >= todayStr() ? "In corso" : rel(e.date)}</div></div>
     ${block("Descrizione", e.description)}${block("Argomenti da preparare", e.topics)}${block("Note", e.notes)}
     ${links.length ? `<section><h4>Allegati e link</h4>${links.map((l) => `<a class="linkchip" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${ic("link", 14)}${esc(l.label)}</a>`).join("")}</section>` : ""}
@@ -1862,12 +1878,12 @@ const actions = {
   absprint: (el) => printAbsences(el.dataset.id),
   absedit: (el) => {
     const r = S.absences.find((x) => x.id === el.dataset.id); if (!r || !isAdmin()) return;
-    openAttendance(newDraft({ date: r.date, sub: r.subjectId, all: true }), `${longDate(r.date)} · ${absSubName(r)}`);
+    openAttendance(newDraft({ evId: r.eventId || "", date: r.date, sub: r.subjectId, all: true }), `${longDate(r.date)} · ${absSubName(r)}${absEv(r) ? " · " + absEv(r) : ""}`);
   },
   absdel: async (el) => {
     const r = S.absences.find((x) => x.id === el.dataset.id); if (!r || !isAdmin()) return;
     if (!(await ask("Eliminare la registrazione?", `${absSubName(r)}, ${longDate(r.date)}: ${nAbs(r.students.length)}.`))) return;
-    const d = absState().edit; if (absId(d.date, d.sub) === r.id) Object.assign(d, { dirty: false, absent: [] });
+    const d = absState().edit; if (recKey(d) === r.id) Object.assign(d, { dirty: false, absent: [] });
     try { await deleteDoc(doc(db, "absences", r.id)); toast("Registrazione eliminata"); } catch (err) { fail(err); }
   },
   nav: (el) => { if (el.dataset.tab) S.ntab = el.dataset.tab; go(el.dataset.view); },
