@@ -58,6 +58,7 @@ main{max-width:1100px;margin:0 auto;padding:18px 16px}
 .litem{border-bottom:1px solid var(--border)}.lline{display:flex;align-items:center;gap:4px}.litem .lrow{border-bottom:0;flex:1}.hasnote{color:var(--accent)}.lnotetxt{margin:-4px 0 10px 34px;font-size:13px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .lrow{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid var(--border);padding:11px 2px;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .lbox{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid var(--muted);display:grid;place-items:center}.lrow.ok .lbox{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.lmoney{font-size:13px;font-weight:650;color:var(--accent)}.lquota{margin:0 0 6px;padding:10px 12px;border-radius:12px;background:var(--surface-2,rgba(127,127,127,.12));font-size:14px}
 .lrow .lstat{margin-left:auto;font-size:12px;color:var(--muted)}.lrow.ok{color:var(--muted)}.lrow:not(.ok) .lstat{color:#c2410c;font-weight:600}
 .mrow{display:flex;gap:14px;align-items:flex-start;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:18px 4px;color:inherit;font:inherit;cursor:pointer}
 .mrow:last-child{border-bottom:0}
@@ -794,16 +795,25 @@ function viewNotices() {
   ${tab === "ann" ? anns || empty("bell", "Nessuna comunicazione pubblicata.") : `<section class="card">${S.log.length ? S.log.map((l) => logRow(l, true)).join("") : empty("clock", "Ancora nessuna modifica registrata.")}</section>${isAdmin() && S.log.length ? `<button class="btn danger" data-action="clearlog">${ic("trash", 16)} Cancella tutto lo storico</button>` : ""}`}`;
 }
 
+// Somma facoltativa per persona: i conti si fanno in centesimi per evitare errori di arrotondamento.
+const eur = (c) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(c / 100);
+const quotaC = (l) => (l.amount > 0 ? Math.round(l.amount * 100) : 0);
+const parseAmount = (v) => { const n = Number(String(v || "").replace(/[€\s]/g, "").replace(",", ".")); return n > 0 && n < 100000 ? Math.round(n * 100) / 100 : null; };
+function moneyOf(l) {
+  const q = quotaC(l); if (!q) return null;
+  const it = l.items || [], done = it.filter((x) => x.d).length;
+  return { q, got: q * done, all: q * it.length, left: q * (it.length - done) };
+}
 const lists = () => S.info.filter((x) => x.kind === "list").sort((a, b) => ms(a.createdAt) - ms(b.createdAt));
 const roster = () => (S.info.find((x) => x.id === "roster")?.names) || [];
 function listCard(l) {
-  const it = l.items || [], done = it.filter((x) => x.d).length, open = S.openList === l.id, pct = it.length ? Math.round(done / it.length * 100) : 0;
+  const it = l.items || [], done = it.filter((x) => x.d).length, open = S.openList === l.id, pct = it.length ? Math.round(done / it.length * 100) : 0, money = moneyOf(l);
   return `<section class="card lcard">
-    <button class="lhead" data-action="openlist" data-id="${l.id}" aria-expanded="${open}"><span class="lt"><b>${esc(l.name)}</b><span class="muted small">${done} su ${it.length} · mancano ${it.length - done}</span></span><span class="lpct">${pct}%</span></button>
+    <button class="lhead" data-action="openlist" data-id="${l.id}" aria-expanded="${open}"><span class="lt"><b>${esc(l.name)}</b><span class="muted small">${done} su ${it.length} · mancano ${it.length - done}</span>${money ? `<span class="lmoney">Consegnati ${eur(money.got)} su ${eur(money.all)}</span>` : ""}</span><span class="lpct">${pct}%</span></button>
     <div class="lbar"><i style="width:${pct}%"></i></div>
-    ${open ? `<div class="lbody">${it.map((x, i) => `<div class="litem"><div class="lline"><button class="lrow ${x.d ? "ok" : ""}" data-action="tick" data-id="${l.id}" data-i="${i}"><span class="lbox">${x.d ? ic("check", 14) : ""}</span><span>${esc(x.n)}</span><span class="lstat">${x.d ? "Fatto" : "Manca"}</span></button><button class="icon-btn sm ${x.note ? "hasnote" : ""}" data-action="note" data-id="${l.id}" data-i="${i}" aria-label="Nota">${ic("edit", 15)}</button></div>${x.note ? `<p class="lnotetxt">${esc(x.note)}</p>` : ""}</div>`).join("") || '<p class="muted small">Elenco vuoto.</p>'}
+    ${open ? `<div class="lbody">${money ? `<p class="lquota">${eur(money.q)} a persona · consegnati <b>${eur(money.got)}</b> · ancora da consegnare <b>${eur(money.left)}</b></p>` : ""}${it.map((x, i) => `<div class="litem"><div class="lline"><button class="lrow ${x.d ? "ok" : ""}" data-action="tick" data-id="${l.id}" data-i="${i}"><span class="lbox">${x.d ? ic("check", 14) : ""}</span><span>${esc(x.n)}</span><span class="lstat">${x.d ? (money ? "Consegnato" : "Fatto") : "Manca"}</span></button><button class="icon-btn sm ${x.note ? "hasnote" : ""}" data-action="note" data-id="${l.id}" data-i="${i}" aria-label="Nota">${ic("edit", 15)}</button></div>${x.note ? `<p class="lnotetxt">${esc(x.note)}</p>` : ""}</div>`).join("") || '<p class="muted small">Elenco vuoto.</p>'}
       <div class="list-actions" style="margin-top:12px">
-        <button class="btn sm" data-action="renlist" data-id="${l.id}">${ic("edit", 15)} Rinomina</button>
+        <button class="btn sm" data-action="renlist" data-id="${l.id}">${ic("edit", 15)} Modifica</button>
         <button class="btn sm" data-action="duplist" data-id="${l.id}">${ic("share", 15)} Duplica</button>
         <button class="btn sm" data-action="resetlist" data-id="${l.id}">Azzera spunte</button>
         ${isAdmin() ? `<button class="btn sm" data-action="listpdf" data-id="${l.id}">${ic("download", 15)} PDF</button>` : ""}
@@ -1128,9 +1138,10 @@ function viewAdmin() {
     <p class="muted small" style="margin-top:8px">Il backup contiene eventi, materie, comunicazioni, elenchi, modelli, studenti degli eventi e assenze.</p>`)}`;
 }
 
-const nameForm = (id, title, label, val, ok, extra = "") => openModal(`<form id="${id}" class="form" data-id="${extra}">
+const nameForm = (id, title, label, val, ok, extra = "", amt = null) => openModal(`<form id="${id}" class="form" data-id="${extra}">
   <div class="sheet-h"><h3>${title}</h3><button type="button" class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
   ${label === "names" ? `<label>Un nome per riga<textarea name="v" rows="12" placeholder="Rossi Mario&#10;Bianchi Anna">${esc(val)}</textarea></label>` : `<label>Nome dell'elenco<input name="v" required maxlength="80" value="${esc(val)}" placeholder="Es. Soldi gita"></label>`}
+  ${amt !== null ? `<label>Somma da consegnare a persona (facoltativa, in €)<input name="amount" inputmode="decimal" maxlength="10" value="${esc(amt)}" placeholder="Es. 12,50 — lascia vuoto se non serve"></label><p class="muted small" style="margin-top:-4px">Il sito calcola il totale in base a chi ha consegnato (le persone spuntate).</p>` : ""}
   <div class="sheet-f"><span class="spacer"></span><button type="button" class="btn" data-action="closemodal">Annulla</button><button class="btn primary" type="submit">${ok}</button></div></form>`);
 
 function viewAccount() {
@@ -2082,13 +2093,14 @@ const actions = {
     const J = await loadJsPdf(), pd = new J({ unit: "mm", format: "a4" }), it = l.items || [], done = it.filter((x) => x.d).length;
     pd.setTextColor(0, 0, 0); pd.setFont("helvetica", "bold"); pd.setFontSize(18); pd.text(pdfTxt(l.name), 15, 18);
     pd.setFont("helvetica", "normal"); pd.setFontSize(10); pd.text(pdfTxt(`${cls()} - ${longDate(todayStr())} - ${done} su ${it.length} (mancano ${it.length - done})`), 15, 25);
-    let y = 36;
+    const money = moneyOf(l); let y = 36;
+    if (money) { pd.setFont("helvetica", "bold"); pd.setFontSize(11); pd.text(pdfTxt(`Quota ${eur(money.q)} a persona - consegnati ${eur(money.got)} su ${eur(money.all)} - ancora da consegnare ${eur(money.left)}`), 15, 32); y = 42; }
     it.forEach((x) => {
       if (y > 280) { pd.addPage(); y = 20; }
       pd.setDrawColor(0, 0, 0); pd.setLineWidth(0.4); pd.rect(15, y - 4.2, 5, 5);
       if (x.d) { pd.line(15.8, y - 3.4, 19.2, y + 0.2); pd.line(19.2, y - 3.4, 15.8, y + 0.2); }
       pd.setFont("helvetica", "normal"); pd.setFontSize(12); pd.text(pdfTxt(x.n), 25, y);
-      pd.setFont("helvetica", "bold"); pd.setFontSize(9); pd.text(x.d ? "FATTO" : "MANCA", 195, y, { align: "right" });
+      pd.setFont("helvetica", "bold"); pd.setFontSize(9); pd.text(x.d ? (money ? "CONSEGNATO" : "FATTO") : "MANCA", 195, y, { align: "right" });
       y += 9;
       if (x.note) {
         pd.setFont("helvetica", "italic"); pd.setFontSize(10);
@@ -2120,12 +2132,12 @@ const actions = {
     l.items = items; render();
     try { await updateDoc(doc(db, "classinfo", l.id), { items }); } catch (err) { fail(err); }
   },
-  newlist: () => { if (!roster().length) { toast("Prima inserisci l'elenco della classe."); nameForm("rosterform", "Elenco della classe", "names", "", "Salva"); } else nameForm("listform", "Nuovo elenco", "name", "", "Crea"); },
+  newlist: () => { if (!roster().length) { toast("Prima inserisci l'elenco della classe."); nameForm("rosterform", "Elenco della classe", "names", "", "Salva"); } else nameForm("listform", "Nuovo elenco", "name", "", "Crea", "", ""); },
   editroster: () => nameForm("rosterform", "Elenco della classe", "names", roster().join("\n"), "Salva"),
-  renlist: (el) => { const l = S.info.find((x) => x.id === el.dataset.id); if (l) nameForm("renform", "Rinomina elenco", "name", l.name, "Salva", l.id); },
+  renlist: (el) => { const l = S.info.find((x) => x.id === el.dataset.id); if (l) nameForm("renform", "Modifica elenco", "name", l.name, "Salva", l.id, l.amount > 0 ? String(l.amount).replace(".", ",") : ""); },
   duplist: async (el) => {
     const l = S.info.find((x) => x.id === el.dataset.id); if (!l) return;
-    try { const r = await addDoc(collection(db, "classinfo"), { kind: "list", name: `${l.name} (copia)`, items: l.items.map((x) => ({ n: x.n, d: false })), createdBy: S.user.uid, createdAt: serverTimestamp() }); S.openList = r.id; toast("Elenco duplicato (spunte azzerate)"); } catch (err) { fail(err); }
+    try { const r = await addDoc(collection(db, "classinfo"), { kind: "list", name: `${l.name} (copia)`, amount: l.amount || null, items: l.items.map((x) => ({ n: x.n, d: false })), createdBy: S.user.uid, createdAt: serverTimestamp() }); S.openList = r.id; toast("Elenco duplicato (spunte azzerate)"); } catch (err) { fail(err); }
   },
   resetlist: async (el) => {
     const l = S.info.find((x) => x.id === el.dataset.id); if (!l) return;
@@ -2313,14 +2325,15 @@ function bind() {
       });
     }
     else if (f.id === "listform" || f.id === "renform" || f.id === "rosterform") {
-      const v = String(new FormData(f).get("v") || "").trim(), btn = f.querySelector("[type=submit]");
+      const fdv = new FormData(f), v = String(fdv.get("v") || "").trim(), amount = fdv.has("amount") ? parseAmount(fdv.get("amount")) : undefined, btn = f.querySelector("[type=submit]");
+      if (amount === null && String(fdv.get("amount") || "").trim()) { toast("Somma non valida: scrivi un numero, per esempio 12,50."); return; }
       btn.disabled = true;
       let p;
       if (f.id === "rosterform") {
         const names = [...new Set(v.split(/\r?\n/).map((x) => x.replace(/^\s*(?:[-*•]\s*)?(?:\[[ xX]?\]\s*)?/, "").trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y, "it"));
         p = setDoc(doc(db, "classinfo", "roster"), { kind: "roster", names });
-      } else if (f.id === "renform") p = updateDoc(doc(db, "classinfo", f.dataset.id), { name: v });
-      else p = addDoc(collection(db, "classinfo"), { kind: "list", name: v, items: roster().map((n) => ({ n, d: false })), createdBy: S.user.uid, createdAt: serverTimestamp() }).then((r) => { S.openList = r.id; });
+      } else if (f.id === "renform") p = updateDoc(doc(db, "classinfo", f.dataset.id), { name: v, amount });
+      else p = addDoc(collection(db, "classinfo"), { kind: "list", name: v, amount, items: roster().map((n) => ({ n, d: false })), createdBy: S.user.uid, createdAt: serverTimestamp() }).then((r) => { S.openList = r.id; });
       p.then(() => { closeModal(); toast("Salvato"); }).catch((err) => { btn.disabled = false; fail(err); });
     }
     else if (f.id === "annform") {
