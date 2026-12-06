@@ -123,10 +123,14 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;background:var(--surface-2);font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--border)}
 .calcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);cursor:pointer;font:inherit}
 .calcard:hover{border-color:var(--accent)}.calcard .logo{width:42px;height:42px;border-radius:12px;flex:none}.calcard .grow{flex:1;min-width:0}.calcard b{display:block;font-size:16px}.calcard small{color:var(--muted)}
+.schoollist{max-height:42vh;overflow:auto;border:1px solid var(--border);border-radius:12px;padding:4px 10px}.srow{display:flex;gap:10px;align-items:center;padding:4px 0;min-height:0;cursor:pointer}.form .schoollist .srow{padding:4px 0;min-height:0;gap:10px;display:flex;flex-direction:row;align-items:center;gap:10px;font-size:15px;color:var(--text)}.form .schoollist .srow input{width:18px;height:18px;flex:none;margin:0;padding:0}.form .schoollist .srow[hidden],.sgrp[hidden],.schoollist p[hidden]{display:none}.sgrp{margin:10px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 .calwrap{margin-bottom:10px}.calwrap .uact{margin-top:6px}.codebox{font-family:ui-monospace,monospace;overflow-wrap:anywhere;background:var(--surface-2);border-radius:10px;padding:8px 10px;display:block;margin:4px 0 10px}
 .pill.rep{background:var(--accent-soft);color:var(--accent);border-color:transparent}
 
 /* ----- card ----- */
+.asec{padding:0}.asec>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;cursor:pointer;list-style:none}.asec>summary::-webkit-details-marker{display:none}.asec>summary h3{margin:0!important}.asec>.chev{display:none}.asec .chev{display:inline-flex;transition:transform .2s;color:var(--muted)}.asec[open]>summary .chev{transform:rotate(90deg)}.asec>:not(summary){margin-left:16px;margin-right:16px}.asec>:last-child{margin-bottom:16px}
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:20px 18px 18px;margin-bottom:16px;color:#fff;background:linear-gradient(135deg,var(--hc),color-mix(in srgb,var(--hc) 70%,#000))}.hero:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.12)}
+.hero h1{color:#fff;font-size:26px;margin:0}.hero .date{opacity:.85;margin-top:2px;font-size:14px}.hero .sub{margin:12px 0 0;font-size:15px;line-height:1.4;max-width:34em;position:relative}.hero .hstats{display:flex;gap:8px;margin-top:14px;position:relative;flex-wrap:wrap}.hero .hstats span{background:rgba(255,255,255,.18);border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
 .card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .page-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
@@ -471,6 +475,59 @@ const TYPES = {
   altro: { label: "Altro", icon: "dots" },
 };
 const PALETTE = ["#5b7fd6", "#d26b6b", "#9a7bd0", "#e0975a", "#6baa7e", "#4fb3b0", "#d6b84f", "#c26fa3", "#7a8aa0"];
+
+/* Tipi di scuola: materie standard per ogni indirizzo (quadri orari principali). */
+const SCHOOLS = (() => {
+  const lic = ["Italiano", "Inglese", "Storia", "Matematica", "Scienze motorie", "Religione"];
+  const tec = ["Italiano", "Inglese", "Storia", "Matematica", "Scienze motorie", "Religione", "Diritto ed Economia", "Scienze integrate"];
+  const g = (grp, list) => list.map(([name, subs]) => ({ grp, name, subs }));
+  return [
+    ...g("Licei", [
+      ["Liceo Classico", ["Italiano", "Latino", "Greco", "Inglese", "Storia", "Geografia", "Filosofia", "Matematica", "Fisica", "Scienze naturali", "Storia dell'arte", "Scienze motorie", "Religione"]],
+      ["Liceo Scientifico", ["Italiano", "Latino", "Inglese", "Storia", "Geografia", "Filosofia", "Matematica", "Fisica", "Scienze naturali", "Disegno e storia dell'arte", "Scienze motorie", "Religione"]],
+      ["Liceo Scientifico – Scienze Applicate", ["Italiano", "Inglese", "Storia", "Geografia", "Filosofia", "Matematica", "Informatica", "Fisica", "Scienze naturali", "Disegno e storia dell'arte", "Scienze motorie", "Religione"]],
+      ["Liceo Linguistico", ["Italiano", "Latino", "Lingua straniera 1", "Lingua straniera 2", "Lingua straniera 3", "Conversazione madrelingua", "Storia", "Geografia", "Filosofia", "Matematica", "Fisica", "Scienze naturali", "Storia dell'arte", "Scienze motorie", "Religione"]],
+      ["Liceo delle Scienze Umane", ["Italiano", "Latino", "Inglese", "Storia", "Geografia", "Filosofia", "Scienze umane", "Diritto ed Economia", "Matematica", "Fisica", "Scienze naturali", "Storia dell'arte", "Scienze motorie", "Religione"]],
+      ["Liceo delle Scienze Umane – Economico-Sociale", ["Italiano", "Inglese", "Lingua straniera 2", "Storia", "Geografia", "Filosofia", "Scienze umane", "Diritto ed Economia politica", "Matematica", "Fisica", "Scienze naturali", "Storia dell'arte", "Scienze motorie", "Religione"]],
+      ["Liceo Artistico", [...lic, "Geografia", "Filosofia", "Fisica", "Scienze naturali", "Storia dell'arte", "Discipline grafiche e pittoriche", "Discipline geometriche", "Discipline plastiche", "Laboratorio artistico", "Discipline progettuali", "Laboratorio di indirizzo"]],
+      ["Liceo Musicale", [...lic, "Geografia", "Filosofia", "Fisica", "Scienze naturali", "Storia dell'arte", "Esecuzione e interpretazione", "Teoria, analisi e composizione", "Storia della musica", "Musica d'insieme", "Tecnologie musicali"]],
+      ["Liceo Coreutico", [...lic, "Geografia", "Filosofia", "Fisica", "Scienze naturali", "Storia dell'arte", "Tecniche della danza", "Laboratorio coreutico", "Laboratorio coreografico", "Teoria e pratica musicale per la danza", "Storia della danza", "Storia della musica"]],
+      ["Liceo del Made in Italy", ["Italiano", "Inglese", "Seconda lingua straniera", "Storia", "Geografia", "Matematica", "Fisica", "Scienze naturali", "Diritto ed Economia", "Economia e gestione d'impresa", "Storia dell'arte e del design", "Filiere produttive", "Scienze motorie", "Religione"]],
+      ["Liceo Europeo (sperimentale)", ["Italiano", "Latino", "Lingua straniera 1", "Lingua straniera 2", "Lingua straniera 3", "Storia", "Geografia", "Filosofia", "Diritto ed Economia", "Matematica", "Informatica", "Fisica", "Scienze naturali", "Storia dell'arte", "Scienze motorie", "Religione"]],
+    ]),
+    ...g("Istituti tecnici – Economico", [
+      ["Tecnico – Amministrazione, Finanza e Marketing", [...tec, "Seconda lingua comunitaria", "Geografia", "Fisica", "Chimica", "Informatica", "Economia aziendale", "Diritto", "Economia politica"]],
+      ["Tecnico – Turismo", [...tec, "Seconda lingua straniera", "Terza lingua straniera", "Geografia turistica", "Discipline turistiche e aziendali", "Diritto e legislazione turistica", "Arte e territorio", "Informatica"]],
+    ]),
+    ...g("Istituti tecnici – Tecnologico", [
+      ["Tecnico – Meccanica, Meccatronica ed Energia", [...tec, "Fisica", "Chimica", "Rappresentazione grafica", "Meccanica, macchine ed energia", "Sistemi e automazione", "Tecnologie meccaniche", "Disegno e progettazione industriale"]],
+      ["Tecnico – Trasporti e Logistica", [...tec, "Scienze della navigazione", "Meccanica e macchine", "Elettrotecnica, elettronica e automazione", "Logistica", "Diritto ed economia dei trasporti"]],
+      ["Tecnico – Elettronica ed Elettrotecnica", [...tec, "Fisica", "Chimica", "Tecnologie informatiche", "Progettazione sistemi elettrici ed elettronici", "Elettrotecnica ed elettronica", "Sistemi automatici"]],
+      ["Tecnico – Informatica e Telecomunicazioni", [...tec, "Fisica", "Chimica", "Tecnologie informatiche", "Sistemi e reti", "Progettazione sistemi informatici", "Gestione progetto e organizzazione d'impresa", "Telecomunicazioni"]],
+      ["Tecnico – Grafica e Comunicazione", [...tec, "Fisica", "Chimica", "Teoria della comunicazione", "Progettazione multimediale", "Tecnologie dei processi di produzione", "Laboratori tecnici", "Gestione dei processi produttivi"]],
+      ["Tecnico – Chimica, Materiali e Biotecnologie", [...tec, "Fisica", "Chimica analitica e strumentale", "Chimica organica e biochimica", "Tecnologie chimiche industriali", "Biologia e microbiologia"]],
+      ["Tecnico – Sistema Moda", [...tec, "Fisica", "Chimica applicata", "Progettazione prodotti moda", "Tecnologie dei materiali", "Economia e marketing della moda"]],
+      ["Tecnico – Agraria, Agroalimentare e Agroindustria", [...tec, "Fisica", "Chimica", "Biologia applicata", "Produzioni animali e vegetali", "Trasformazione dei prodotti", "Economia, estimo e legislazione", "Gestione dell'ambiente e del territorio", "Genio rurale"]],
+      ["Tecnico – Costruzioni, Ambiente e Territorio (Geometri)", [...tec, "Fisica", "Chimica", "Rappresentazione grafica", "Progettazione, costruzioni e impianti", "Geopedologia, economia ed estimo", "Topografia", "Gestione del cantiere e sicurezza"]],
+    ]),
+    ...g("Istituti professionali", (() => { const pro = ["Italiano", "Inglese", "Storia", "Matematica", "Diritto ed Economia", "Scienze motorie", "Religione", "Scienze integrate"]; return [
+      ["Professionale – Agricoltura e sviluppo rurale", [...pro, "Agronomia", "Produzioni vegetali e animali", "Economia agraria", "Laboratori tecnologici"]],
+      ["Professionale – Pesca commerciale e produzioni ittiche", [...pro, "Tecniche di pesca", "Biologia marina", "Navigazione", "Produzioni ittiche", "Laboratori"]],
+      ["Professionale – Industria e artigianato Made in Italy", [...pro, "Tecnologie dei materiali", "Progettazione e produzione", "Laboratori tecnologici"]],
+      ["Professionale – Manutenzione e assistenza tecnica", [...pro, "Tecnologie meccaniche ed elettriche", "Tecnologie di installazione e manutenzione", "Laboratori"]],
+      ["Professionale – Gestione delle acque e risanamento ambientale", [...pro, "Chimica e tecnologie ambientali", "Gestione idrica", "Laboratori ambientali"]],
+      ["Professionale – Servizi commerciali", [...pro, "Tecniche professionali dei servizi commerciali", "Economia aziendale", "Seconda lingua straniera", "Informatica", "Laboratori"]],
+      ["Professionale – Enogastronomia e ospitalità alberghiera", [...pro, "Laboratorio di cucina", "Laboratorio di sala e vendita", "Accoglienza turistica", "Scienza e cultura dell'alimentazione", "Diritto e tecniche amministrative", "Seconda lingua straniera"]],
+      ["Professionale – Servizi culturali e dello spettacolo", [...pro, "Tecniche di produzione", "Storia dell'arte e dello spettacolo", "Tecnologie audiovisive", "Laboratori"]],
+      ["Professionale – Servizi per la sanità e l'assistenza sociale", [...pro, "Igiene e cultura medico-sanitaria", "Psicologia", "Metodologie operative", "Tecnica amministrativa", "Seconda lingua straniera"]],
+      ["Professionale – Odontotecnico", [...pro, "Anatomia e fisiologia", "Scienze dei materiali dentali", "Gnatologia", "Rappresentazione e modellazione odontotecnica"]],
+      ["Professionale – Ottico", [...pro, "Ottica", "Anatomia e fisiologia oculare", "Discipline sanitarie", "Esercitazioni di optometria"]],
+    ]; })()),
+  ];
+})();
+const SUBJ_COLORS = ["#5b7fd6", "#d26b6b", "#9a7bd0", "#e0975a", "#6baa7e", "#4fb3b0", "#d6b84f", "#c46aa5", "#7a8aa0", "#8bb04f"];
+const subjAbbr = (n) => { const w = n.replace(/[^\p{L}\s]/gu, "").split(/\s+/).filter((x) => x.length > 2); return (w.length > 1 ? w.slice(0, 3).map((x) => x[0]).join("") : (w[0] || n).slice(0, 3)).toUpperCase(); };
+const schoolSubjects = (i) => (SCHOOLS[i] ? SCHOOLS[i].subs : []).map((n, k) => [n, subjAbbr(n), SUBJ_COLORS[k % SUBJ_COLORS.length]]);
 const DEFAULT_SUBJECTS = [
   ["Matematica", "MAT", "#5b7fd6"], ["Italiano", "ITA", "#d26b6b"], ["Inglese", "ING", "#9a7bd0"],
   ["Storia", "STO", "#e0975a"], ["Filosofia", "FIL", "#6baa7e"], ["Scienze", "SCI", "#4fb3b0"], ["Fisica", "FIS", "#d6b84f"],
@@ -524,7 +581,7 @@ if (configured && !loadError) {
 const VIEWS = ["home", "cal", "notices", "account", "class", "other", "admin"];
 const REP_VIEWS = ["class", "other", "admin"];
 const S = {
-  user: null, role: "student", name: "", hasProfile: false, pRole: "student", cid: null, mems: [], memsReady: false, cals: [], calDocs: {}, ccodes: [], mainName: "", pendingOpen: null,
+  user: null, role: "student", name: "", hasProfile: false, pRole: "student", cid: null, mems: [], memsReady: false, cals: [], calDocs: {}, ccodes: [], mainName: "", pendingOpen: null, hubCfg: {},
   events: [], subjects: [], anns: [], log: [], info: [], openList: "", shares: [], openShare: "", range: null, users: [], codes: [], scodes: [], trash: [], cfg: {}, authReady: false,
   view: "home", cal: "month", cursor: todayStr(), selected: todayStr(),
   filters: { subject: "", type: "", q: "", past: false }, ntab: "ann",
@@ -697,7 +754,12 @@ function viewHome() {
     nextCard = `<section class="card next none">${ic("check", 22)}<p>Nessuna verifica o interrogazione in programma.</p></section>`;
   }
 
-  return `<div class="hello"><h1>${first ? `Ciao, ${esc(first)}` : esc(cls())}</h1><p>${longDate(t)}</p></div>
+  const hr = new Date().getHours(), greet = hr < 6 ? "Buonanotte" : hr < 13 ? "Buongiorno" : hr < 18 ? "Buon pomeriggio" : "Buonasera";
+  const weekN = S.events.filter((e) => e.date > t && e.date <= addDays(t, 7)).length;
+  const sub = S.cfg.homeMsg || (today.some((e) => TYPES[e.type]?.strong) ? "Oggi c'è qualcosa di importante: respira, sei più pronto di quanto pensi." : "Ecco cosa ti aspetta: con un po' di calma, andrà benissimo.");
+  const hc = /^#[0-9a-f]{6}$/i.test(S.cfg.homeColor || "") ? S.cfg.homeColor : "var(--accent)";
+  return `<section class="hero" style="--hc:${hc}"><h1>${first ? `${greet}, ${esc(first)}` : esc(cls())}</h1><div class="date">${longDate(t)}</div><p class="sub">${esc(sub)}</p>
+    <div class="hstats"><span>Oggi: ${today.length ? today.length + (today.length === 1 ? " impegno" : " impegni") : "nessun impegno"}</span><span>Prossimi 7 giorni: ${weekN}</span></div></section>
   ${imp ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Comunicazione importante</span><h3>${esc(imp.title)}</h3>${imp.body ? `<p>${esc(imp.body)}</p>` : ""}</div></section>` : ""}
   ${isAdmin() && S.events.some((e) => occurs(e, addDays(t, 1))) ? `<section class="card banner">${ic("clock", 20)}<div><span class="eyebrow">Domani</span>${S.events.filter((e) => occurs(e, addDays(t, 1))).sort(strongFirst).map((e) => `<p><b>${esc(fullTitle(e))}</b> · ${esc(subj(e.subjectId).name)}${e.time ? " · " + esc(timeRange(e)) : ""}</p>`).join("")}</div></section>` : ""}
   ${shareCards()}
@@ -1092,7 +1154,8 @@ const fdt = (t) => (tms(t) ? new Date(tms(t)).toLocaleString("it-IT", { dateStyl
 const pkey = (s) => norm(String(s)).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
 const templates = () => S.info.filter((x) => x.kind === "tpl");
 const PALETTE_SITE = [["", "Blu (predefinito)"], ["#b3202c", "Rosso"], ["#1f8f50", "Verde"], ["#7c4dd6", "Viola"], ["#d9731f", "Arancione"], ["#2b2f36", "Grafite"]];
-const asec = (title, body, desc = "") => `<section class="card"><h3 style="margin-bottom:${desc ? 4 : 10}px">${title}</h3>${desc ? `<p class="muted small" style="margin-bottom:8px">${desc}</p>` : ""}${body}</section>`;
+const aopenGet = () => { try { return JSON.parse(localStorage.getItem("aopen") || "{}"); } catch { return {}; } };
+const asec = (title, body, desc = "") => `<details class="card asec" data-k="${esc(title)}"${aopenGet()[title] ?? (title === "Panoramica") ? " open" : ""}><summary><h3>${title}</h3><span class="chev">${ic("right", 18)}</span></summary>${desc ? `<p class="muted small" style="margin:8px 0">${desc}</p>` : '<div style="height:8px"></div>'}${body}</details>`;
 const bar = (label, n, max, color) => `<div class="bar"><span>${esc(label)}</span><div class="bt"><i style="width:${Math.max(4, n / max * 100)}%;background:${color}"></i></div><b>${n}</b></div>`;
 function codeRows(list, col, label) {
   return list.map((c) => {
@@ -1125,22 +1188,25 @@ function viewAdmin() {
   const mx = Math.max(1, ...subRows.map((r) => r[1]), ...monRows.map((r) => r[1]));
   const cfg = S.cfg;
   return `${adminHead()}
+  <div class="list-actions" style="margin:-4px 0 12px"><button class="btn sm" data-action="aall" data-v="1">Espandi tutto</button><button class="btn sm" data-action="aall" data-v="0">Comprimi tutto</button></div>
   ${S.cid !== "main" ? `<p class="muted small" style="margin:-6px 0 12px">Calendario: <b>${esc(cls())}</b></p>` : ""}<p class="muted small" style="margin:-6px 0 12px;overflow-wrap:anywhere">ID account: <code>${esc(me || "")}</code> (in Firebase: Firestore → users → questo ID, il campo role deve essere “admin”)</p>
   ${asec("Panoramica", `<div class="stats" style="grid-template-columns:repeat(2,1fr)">
     <div class="stat"><b>${S.events.length}</b><span>eventi (${past} passati)</span></div><div class="stat"><b>${S.anns.length}</b><span>comunicazioni</span></div>
     <div class="stat"><b>${S.users.filter((u) => u.role !== "student").length}</b><span>con permessi di modifica</span></div><div class="stat"><b>${S.users.length}</b><span>accessi registrati</span></div></div>`)}
   ${asec("Chi è entrato", presence, "Confronto tra l'elenco della classe e i nomi scritti all'ingresso (l'ordine di nome e cognome non conta).")}
   ${asec("Accessi e permessi", people.length ? people.map(urow).join("") : '<p class="muted small">Nessun altro accesso.</p>', "Puoi dare o togliere i permessi, bloccare un rappresentante o rimuovere un accesso (dovrà rientrare con il codice).")}
-  <section class="card"><div class="card-h"><h3>Codici</h3><button class="btn sm" data-action="newcode">${ic("plus", 15)} Nuovo</button></div>
-    <p class="muted small" style="margin-bottom:8px">Senza un codice valido nessuno vede il calendario. Elimina un codice per non farlo usare più (chi è già entrato resta dentro).</p>
+  ${asec("Codici", `<button class="btn sm" data-action="newcode">${ic("plus", 15)} Nuovo codice</button>
+    <p class="muted small" style="margin:8px 0">Senza un codice valido nessuno vede il calendario. Elimina un codice per non farlo usare più (chi è già entrato resta dentro).</p>
     ${S.cid !== "main" ? (S.ccodes.length ? codeRows(S.ccodes.filter((c) => c.role === "student"), "calendarCodes", "Studenti") + codeRows(S.ccodes.filter((c) => c.role === "rep"), "calendarCodes", "Rappresentanti") : '<p class="muted small">Nessun codice: crea il primo.</p>')
-      : S.scodes.length + S.codes.length ? codeRows(S.scodes, "studentCodes", "Studenti") + codeRows(S.codes, "repCodes", "Rappresentanti") : '<p class="muted small">Nessun codice: crea il primo codice per gli studenti.</p>'}</section>
-  <section class="card"><h3 style="margin-bottom:10px">Sito</h3><form id="siteform" class="form">
+      : S.scodes.length + S.codes.length ? codeRows(S.scodes, "studentCodes", "Studenti") + codeRows(S.codes, "repCodes", "Rappresentanti") : '<p class="muted small">Nessun codice: crea il primo codice per gli studenti.</p>'}`)}
+  ${asec("Sito", `<form id="siteform" class="form">
     <label>Nome della classe<input name="className" maxlength="40" value="${esc(cfg.className || "")}" placeholder="${esc(CLASS_NAME)}"></label>
     <label>Colore<select name="accent">${PALETTE_SITE.map(([v, l]) => `<option value="${v}" ${(cfg.accent || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label>Messaggio nella home (vuoto = frase predefinita)<input name="homeMsg" maxlength="140" value="${esc(cfg.homeMsg || "")}" placeholder="Es. Forza ragazzi, manca poco alle vacanze!"></label>
+    <label>Colore della home<select name="homeColor">${PALETTE_SITE.map(([v, l]) => `<option value="${v}" ${(cfg.homeColor || "") === v ? "selected" : ""}>${v ? l : "Come il colore del sito"}</option>`).join("")}</select></label>
     <label>Avviso fisso per tutta la classe (vuoto = nessuno)<textarea name="banner" rows="2" maxlength="300">${esc(cfg.banner || "")}</textarea></label>
     <label class="check"><input type="checkbox" name="readOnly" ${cfg.readOnly ? "checked" : ""}> Sola lettura: i rappresentanti non possono modificare</label>
-    <div class="sheet-f" style="margin-top:0"><button class="btn primary" type="submit">Salva</button></div></form></section>
+    <div class="sheet-f" style="margin-top:0"><button class="btn primary" type="submit">Salva</button></div></form>`)}
   ${asec("Statistiche (verifiche e interrogazioni)", `${subRows.length ? `<h4 class="pgh">Per materia</h4>${subRows.map(([id, n]) => bar(subj(id).name, n, mx, subj(id).color)).join("")}<h4 class="pgh">Per mese</h4>${monRows.map(([k, n]) => bar(cap(fmt(k + "-01", { month: "long", year: "numeric" })), n, mx, "var(--accent)")).join("")}` : '<p class="muted small">Ancora nessun dato.</p>'}`)}
   ${asec("Impegni inviati", S.shares.length ? S.shares.slice().sort((a, b) => tms(b.createdAt) - tms(a.createdAt)).map((sh) => { const names = sh.to.map((id) => S.users.find((u) => u.id === id)?.displayName).filter(Boolean); return `<div class="crow"><div class="grow"><b>${esc(sh.title)}</b><span>a ${names.length ? esc([...new Set(names)].join(", ")) : sh.to.length + " account"} · ${fdt(sh.createdAt)}</span></div><button class="icon-btn sm" data-action="delshare" data-id="${sh.id}" aria-label="Elimina">${ic("trash", 16)}</button></div>`; }).join("") : '<p class="muted small">Nessun invio. Cerca un nome nel Calendario e premi “Invia a…”.</p>')}
   ${asec("Cestino", S.trash.length ? S.trash.map((x) => `<div class="crow"><div class="grow"><b>${esc(x.title)}</b><span>era previsto il ${short(x.date)} · eliminato ${ago(tms(x.deletedAt) || Date.now())}</span></div><button class="btn sm" data-action="restoretrash" data-id="${x.id}">Ripristina</button></div>`).join("") + `<button class="btn sm" style="margin-top:10px" data-action="emptytrash">Svuota cestino</button>` : '<p class="muted small">Vuoto. Gli eventi eliminati restano qui per 30 giorni.</p>', "")}
@@ -1211,15 +1277,19 @@ function hubItems() {
 }
 function viewHub() {
   const adm = S.pRole === "admin" && S.hasProfile, items = hubItems();
-  const card = (c) => `<div class="calwrap"><button class="calcard" data-action="opencal" data-id="${esc(c.id)}"${c.role === "blocked" ? " disabled" : ""}><span class="logo">${ic("cal", 20)}</span><span class="grow"><b>${esc(c.name)}</b><small>${ROLE_LBL[c.role] || "Studente"}${c.main ? " · calendario principale" : ""}</small></span>${ic("right", 18)}</button>
+  const card = (c) => `<div class="calwrap"><button class="calcard" data-action="opencal" data-id="${esc(c.id)}"${c.role === "blocked" ? " disabled" : ""}><span class="logo">${ic("cal", 20)}</span><span class="grow"><b>${esc(c.name)}</b><small>${ROLE_LBL[c.role] || "Studente"}${c.main ? " · Calendario Principale" : ""}</small></span>${ic("right", 18)}</button>
     ${adm ? `<div class="uact"><button class="btn sm" data-action="opencal" data-id="${esc(c.id)}" data-view="admin">${ic("edit", 14)} Gestisci</button>${c.main ? "" : `<button class="btn sm" data-action="delcal" data-id="${esc(c.id)}">${ic("trash", 14)} Elimina</button>`}</div>` : c.member ? `<div class="uact"><button class="btn sm" data-action="leavecal" data-id="${esc(c.id)}">Esci da questo calendario</button></div>` : ""}</div>`;
-  return `<div class="page-h"><h1>${adm ? "Calendari" : "I tuoi calendari"}</h1>${adm ? '<span class="pill rep">Amministratore</span>' : ""}</div>
+  const hr = new Date().getHours(), greet = hr < 6 ? "Buonanotte" : hr < 13 ? "Buongiorno" : hr < 18 ? "Buon pomeriggio" : "Buonasera", first = (S.name || "").split(" ")[0];
+  const hc = /^#[0-9a-f]{6}$/i.test(S.hubCfg.color || "") ? S.hubCfg.color : "var(--accent)";
+  const hero = `<section class="hero" style="--hc:${hc}"><h1>${first ? `${greet}, ${esc(first)}` : adm ? "Calendari" : "I tuoi calendari"}</h1><div class="date">${longDate(todayStr())}</div>
+    <p class="sub">${esc(S.hubCfg.msg || (adm ? "Da qui gestisci tutti i calendari: aprine uno o creane di nuovi." : "Bentornato! Scegli il calendario che vuoi aprire."))}</p>
+    <div class="hstats"><span>${items.length} ${items.length === 1 ? "calendario" : "calendari"}</span>${adm ? "<span>Amministratore</span>" : ""}</div></section>`;
+  return `${hero}
+    ${adm ? asec("Personalizza questa pagina", `<form id="hubform" class="form"><label>Messaggio (vuoto = frase predefinita)<input name="msg" maxlength="140" value="${esc(S.hubCfg.msg || "")}" placeholder="Es. Buon rientro a tutti!"></label>
+      <label>Colore<select name="color">${PALETTE_SITE.map(([v, l]) => `<option value="${v}" ${(S.hubCfg.color || "") === v ? "selected" : ""}>${v ? l : "Come il colore del sito"}</option>`).join("")}</select></label>
+      <div class="sheet-f" style="margin-top:0"><button class="btn primary" type="submit">Salva</button></div></form>`, "Vale per tutti: è la pagina che vedono studenti e rappresentanti prima di aprire un calendario.") : ""}
     ${items.length ? items.map(card).join("") : '<section class="card"><p class="muted">Non hai ancora nessun calendario: aggiungine uno con il suo codice.</p></section>'}
     ${adm ? `<section class="card"><h3 style="margin-bottom:6px">Nuovo calendario</h3><p class="muted small" style="margin-bottom:10px">Crea un calendario separato (per un'altra classe): ha dati, materie e codici tutti suoi. Quelli già esistenti non vengono toccati.</p><button class="btn primary" data-action="newcal">${ic("plus", 16)} Crea calendario</button></section>` : ""}
-    <section class="card"><h3 style="margin-bottom:6px">Aggiungi un calendario</h3><p class="muted small" style="margin-bottom:10px">Scrivi il codice che ti ha dato il rappresentante.</p>
-      <div class="form">${S.name ? "" : '<label>Cognome e nome<input id="hubname" maxlength="60" autocomplete="name" placeholder="Es. Rossi Mario"></label>'}
-      <label>Codice<input id="hubcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <button class="btn primary" data-action="addcal">Aggiungi</button></div></section>
     <p style="text-align:center"><button class="btn sm" data-action="logout">Esci</button></p>`;
 }
 function viewGate() {
@@ -1232,7 +1302,7 @@ function viewGate() {
 function renderChrome() {
   if (hasAccess() && !S.cid) {
     document.title = "Calendari";
-    $("#top").innerHTML = `<div class="brand"><span class="logo">${ic("cal", 17)}</span><span>I tuoi calendari</span></div><span class="spacer"></span><button class="icon-btn" data-action="toggletheme" aria-label="Cambia tema">${ic(document.documentElement.dataset.theme === "dark" ? "sun" : "moon", 20)}</button>`;
+    $("#top").innerHTML = `<div class="brand"><span class="logo">${ic("cal", 17)}</span><span>I tuoi calendari</span></div><span class="spacer"></span><button class="icon-btn" data-action="addopen" aria-label="Aggiungi un calendario" title="Aggiungi un calendario">${ic("plus", 22)}</button><button class="icon-btn" data-action="toggletheme" aria-label="Cambia tema">${ic(document.documentElement.dataset.theme === "dark" ? "sun" : "moon", 20)}</button>`;
     $("#tabs").innerHTML = ""; return;
   }
   if (!hasAccess()) {
@@ -1251,7 +1321,19 @@ function renderChrome() {
     .join("");
 }
 
-function render() {
+const DRAFT_IDS = ["gname", "gcode", "hubname", "hubcode", "repname", "repcode"];
+function restoreDrafts() {
+  try {
+    const any = DRAFT_IDS.some((id) => document.getElementById(id));
+    DRAFT_IDS.forEach((id) => {
+      const el = document.getElementById(id), v = sessionStorage.getItem("draft:" + id);
+      if (el && !el.value && v) el.value = v;
+      else if (!any && S.cid) sessionStorage.removeItem("draft:" + id);
+    });
+  } catch {}
+}
+function render() { renderInner(); restoreDrafts(); }
+function renderInner() {
   const main = $("#main");
   const active = document.activeElement;
   const keep = active && main.contains(active) && active.id ? { id: active.id, pos: active.selectionStart } : null;
@@ -1412,13 +1494,14 @@ function listen() {
     sync(); render(); window.scrollTo(0, 0);
   };
   calCtl.close = () => { detach(); S.cid = null; S.role = "student"; applyCfg(); render(); window.scrollTo(0, 0); };
-  let mainSub = null;
+  let mainSub = null, hubSub = null;
   onAuthStateChanged(auth, (user) => {
     S.user = user; S.authReady = !user; roleKnown = false; everReady = false;
-    unsubProfile?.(); unsubProfile = null; unsubMems?.(); unsubMems = null; mainSub?.(); mainSub = null;
+    unsubProfile?.(); unsubProfile = null; unsubMems?.(); unsubMems = null; mainSub?.(); mainSub = null; hubSub?.(); hubSub = null; S.hubCfg = {};
     detach(); S.cid = null; S.pRole = "student"; S.mems = []; S.memsReady = !user; S.pendingOpen = null; watchCals();
     if (!user) { S.role = "student"; S.name = ""; S.hasProfile = false; render(); return; }
     S.name = user.displayName || (user.email ? user.email.split("@")[0] : "");
+    hubSub = onSnapshot(fbDoc(db, "hubConfig", "site"), (d) => { S.hubCfg = d.exists() ? d.data() : {}; render(); }, () => {});
     unsubMems = onSnapshot(fbCollection(db, "users", user.uid, "memberships"), (q) => {
       S.mems = mapDocs(q); S.memsReady = true;
       if (!S.name && S.mems[0]?.displayName) S.name = S.mems[0].displayName;
@@ -1638,11 +1721,11 @@ async function purgeCalendar(id) {
   await del(codes.docs.map((d) => d.ref));
   await deleteDoc(fbDoc(db, "calendars", id));
 }
-async function createCalendar(name, withSubjects) {
+async function createCalendar(name, subjects) {
   const ref = fbDoc(fbCollection(db, "calendars")), id = ref.id, sc = codeGen("studenti"), rc = codeGen("rapp"), b = writeBatch(db), now = serverTimestamp();
   b.set(ref, { name, createdAt: now, createdBy: S.user.uid });
   b.set(fbDoc(db, "calendars", id, "config", "site"), { className: name, accent: "", banner: "", readOnly: false });
-  if (withSubjects) DEFAULT_SUBJECTS.forEach(([n, abbr, color]) => b.set(fbDoc(fbCollection(db, "calendars", id, "subjects")), { name: n, abbr, color }));
+  subjects.forEach(([n, abbr, color]) => b.set(fbDoc(fbCollection(db, "calendars", id, "subjects")), { name: n, abbr, color }));
   b.set(fbDoc(db, "calendarCodes", sc), { calId: id, calName: name, role: "student", attivo: true, creato: now, scade: 0 });
   b.set(fbDoc(db, "calendarCodes", rc), { calId: id, calName: name, role: "rep", attivo: true, creato: now, scade: 0 });
   await b.commit();
@@ -2017,6 +2100,12 @@ let dragId = null;
 const actions = {
   atab: (el) => { S.atab = el.dataset.v; render(); },
   hub: () => calCtl.close(),
+  addopen: () => openModal(`<div class="sheet-h"><h3>Aggiungi un calendario</h3><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
+    <p class="muted small" style="margin-bottom:10px">Scrivi il codice che ti ha dato il rappresentante.</p>
+    <div class="form">${S.name ? "" : '<label>Cognome e nome<input id="hubname" maxlength="60" autocomplete="name" placeholder="Es. Rossi Mario"></label>'}
+    <label>Codice<input id="hubcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <button class="btn primary" data-action="addcal">Aggiungi</button></div>`, () => setTimeout(() => $("#hubcode")?.focus(), 50)),
+  aall: (el) => { const o = {}; $$("details.asec").forEach((d) => { d.open = el.dataset.v === "1"; o[d.dataset.k] = d.open; }); try { localStorage.setItem("aopen", JSON.stringify({ ...aopenGet(), ...o })); } catch {} },
   opencal: (el) => { closeModal(); calCtl.open(el.dataset.id, el.dataset.view); },
   addcal: async (el) => {
     const code = ($("#hubcode")?.value || "").trim(), name = (S.name || $("#hubname")?.value || "").trim().slice(0, 60);
@@ -2025,7 +2114,7 @@ const actions = {
     try {
       const j = await joinCalendar(code, name);
       if (j === "scaduto") { toast("Questo codice è scaduto."); return; }
-      if (j) { S.pendingOpen = j; if (S.mems.some((m) => m.id === j)) { S.pendingOpen = null; calCtl.open(j); } toast("Calendario aggiunto"); return; }
+      if (j) { closeModal(); S.pendingOpen = j; if (S.mems.some((m) => m.id === j)) { S.pendingOpen = null; calCtl.open(j); } toast("Calendario aggiunto"); return; }
       if (!S.hasProfile) {
         await setDoc(doc(db, "users", auth.currentUser.uid), { displayName: name, role: "student", createdAt: serverTimestamp(), code });
         for (const role of ["rep", "admin"]) { try { await updateDoc(doc(db, "users", auth.currentUser.uid), { role, repCode: code }); break; } catch {} }
@@ -2043,7 +2132,14 @@ const actions = {
   },
   newcal: () => openModal(`<form id="calform" class="form"><div class="sheet-h"><h3>Nuovo calendario</h3><button type="button" class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
     <label>Nome (es. 3B – Liceo Rossi)<input name="name" required maxlength="40" autocomplete="off"></label>
-    <label class="check"><input type="checkbox" name="subs" checked> Aggiungi le materie standard</label>
+    <div class="schoolpick"><span class="muted small">Tipo di scuola (le materie standard si aggiungono da sole)</span>
+      <input id="schoolq" type="search" placeholder="Cerca: classico, informatica, alberghiero…" autocomplete="off" style="margin:6px 0">
+      <div class="schoollist">
+        <label class="srow"><input type="radio" name="school" value="std" checked><span>Materie generiche</span></label>
+        <label class="srow"><input type="radio" name="school" value="none"><span>Nessuna materia (le aggiungo io)</span></label>
+        ${SCHOOLS.map((x, i) => `${i === 0 || SCHOOLS[i - 1].grp !== x.grp ? `<h4 class="sgrp">${esc(x.grp)}</h4>` : ""}<label class="srow" data-n="${esc(norm(x.name + " " + x.grp))}"><input type="radio" name="school" value="${i}"><span>${esc(x.name)}</span></label>`).join("")}
+        <p class="muted small" id="schoolnone" hidden>Nessun indirizzo trovato.</p>
+      </div></div>
     <p class="muted small">Verranno creati in automatico un codice per gli studenti e uno per i rappresentanti. Puoi aggiungerne o eliminarne quando vuoi da “Gestisci”.</p>
     <div class="sheet-f"><span class="spacer"></span><button type="button" class="btn" data-action="closemodal">Annulla</button><button class="btn primary" type="submit">Crea</button></div></form>`),
   delcal: async (el) => {
@@ -2485,10 +2581,14 @@ function bind() {
       }
       setDoc(doc(db, String(fd.get("col")), v), { attivo: true, creato: serverTimestamp(), scade: days ? Date.now() + days * 864e5 : 0 }).then(() => { closeModal(); toast("Codice creato"); }).catch(fail);
     }
+    else if (f.id === "hubform") {
+      const fd = new FormData(f);
+      setDoc(fbDoc(db, "hubConfig", "site"), { msg: String(fd.get("msg") || "").trim(), color: String(fd.get("color") || "") }).then(() => toast("Salvato")).catch(fail);
+    }
     else if (f.id === "calform") {
       const fd = new FormData(f), name = String(fd.get("name") || "").trim(); if (!name) return;
       const btn = f.querySelector("[type=submit]"); btn.disabled = true;
-      createCalendar(name, fd.get("subs") === "on").then(({ id, sc, rc }) => {
+      createCalendar(name, fd.get("school") === "std" ? DEFAULT_SUBJECTS : fd.get("school") === "none" ? [] : schoolSubjects(+fd.get("school"))).then(({ id, sc, rc }) => {
         openModal(`<div class="sheet-h"><h3>Calendario creato</h3><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
           <p style="margin-bottom:6px"><b>${esc(name)}</b> è pronto. Dai questi codici alla classe (nella schermata “Aggiungi un calendario”):</p>
           <span class="muted small">Studenti (solo consultazione)</span><code class="codebox">${esc(sc)}</code><button class="btn sm" data-action="copytxt" data-v="${esc(sc)}">Copia</button>
@@ -2510,7 +2610,7 @@ function bind() {
     }
     else if (f.id === "siteform") {
       const fd = new FormData(f);
-      setDoc(doc(db, "config", "site"), { className: String(fd.get("className") || "").trim(), accent: String(fd.get("accent") || ""), banner: String(fd.get("banner") || "").trim(), readOnly: fd.get("readOnly") === "on" }, { merge: true })
+      setDoc(doc(db, "config", "site"), { className: String(fd.get("className") || "").trim(), accent: String(fd.get("accent") || ""), banner: String(fd.get("banner") || "").trim(), homeMsg: String(fd.get("homeMsg") || "").trim(), homeColor: String(fd.get("homeColor") || ""), readOnly: fd.get("readOnly") === "on" }, { merge: true })
         .then(() => { const nm = String(fd.get("className") || "").trim(); if (S.cid !== "main" && nm) updateDoc(fbDoc(db, "calendars", S.cid), { name: nm }).catch(() => {}); toast("Salvato"); }).catch(fail);
     }
     else if (f.id === "yearform") {
@@ -2554,7 +2654,18 @@ function bind() {
         .catch((err) => { btn.disabled = false; fail(err); });
     }
   });
+  document.addEventListener("toggle", (e) => {
+    const d = e.target;
+    if (d.matches?.("details.asec")) { try { localStorage.setItem("aopen", JSON.stringify({ ...aopenGet(), [d.dataset.k]: d.open })); } catch {} }
+  }, true);
   document.addEventListener("input", (e) => {
+    if (DRAFT_IDS.includes(e.target.id)) { try { sessionStorage.setItem("draft:" + e.target.id, e.target.value); } catch {} }
+    if (e.target.id === "schoolq") {
+      const nd = norm(e.target.value.trim()); let n = 0;
+      $$(".schoollist .srow[data-n]").forEach((r) => { const ok = r.dataset.n.includes(nd); r.hidden = !ok; if (ok) n++; });
+      $$(".schoollist .sgrp").forEach((h) => { let x = h.nextElementSibling, any = false; while (x && !x.classList.contains("sgrp")) { if (x.matches(".srow[data-n]") && !x.hidden) any = true; x = x.nextElementSibling; } h.hidden = !any; });
+      $("#schoolnone").hidden = n > 0;
+    }
     if (e.target.matches?.(".stq")) {
       const needle = norm(e.target.value.trim());
       $$(".pick", e.target.closest(".stpick")).forEach((p) => (p.hidden = !p.dataset.n.includes(needle)));
