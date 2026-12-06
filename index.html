@@ -159,6 +159,7 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 .hero.d-neve:before{left:0;right:0;top:-250px;bottom:0;background:radial-gradient(1.8px 1.8px at 6% 40px,rgba(255,255,255,.75),transparent),radial-gradient(2.2px 2.2px at 40% 200px,rgba(255,255,255,.8),transparent),radial-gradient(1.8px 1.8px at 62% 130px,rgba(255,255,255,.75),transparent),radial-gradient(2.2px 2.2px at 80% 20px,rgba(255,255,255,.8),transparent),radial-gradient(1.6px 1.6px at 95% 220px,rgba(255,255,255,.7),transparent);background-size:100% 250px;background-repeat:repeat-y;animation:hfall2 20s linear infinite}
 .hero.d-nessuna:before,.hero.d-nessuna:after{display:none}
 @media (prefers-reduced-motion:reduce){.hero:before,.hero:after{animation:none!important}}
+.no-anim .hero:before,.no-anim .hero:after{animation:none!important}
 .hero h1{color:#fff;font-size:26px;margin:0}.hero .date{opacity:.85;margin-top:2px;font-size:14px}.hero .sub{margin:12px 0 0;font-size:15px;line-height:1.4;max-width:34em;position:relative}.hero .hstats{display:flex;gap:8px;margin-top:14px;position:relative;flex-wrap:wrap}.hero .hstats span{background:rgba(255,255,255,.18);border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
 .card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
@@ -631,6 +632,8 @@ const evData = (e) => ({
 });
 
 /* ================= tema ================= */
+function applyAnim() { document.documentElement.classList.toggle("no-anim", (() => { try { return localStorage.getItem("anim") === "off"; } catch { return false; } })()); }
+applyAnim();
 function applyTheme() {
   const mode = localStorage.getItem("theme") || "auto";
   const dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -1271,6 +1274,8 @@ function viewAccount() {
   const notifOk = "Notification" in window;
   h += `<section class="card"><h3 style="margin-bottom:10px">Preferenze</h3>
     <div class="seg">${[["light", "Chiaro"], ["dark", "Scuro"], ["auto", "Automatico"]].map(([k, l]) => `<button class="${mode === k ? "on" : ""}" data-action="settheme" data-v="${k}">${l}</button>`).join("")}</div>
+    <p class="muted small" style="margin:12px 0 6px">Animazioni delle decorazioni</p>
+    <div class="seg">${[["on", "Attive"], ["off", "Disattivate"]].map(([k, l]) => `<button class="${(localStorage.getItem("anim") === "off" ? "off" : "on") === k ? "on" : ""}" data-action="setanim" data-v="${k}">${l}</button>`).join("")}</div>
     <div class="list-actions">
       ${notifOk ? `<button class="btn" data-action="notif" ${Notification.permission === "granted" ? "disabled" : ""}>${ic("bell", 16)} ${Notification.permission === "granted" ? "Avvisi del browser attivi" : "Attiva avvisi del browser"}</button>` : ""}
       <button class="btn" data-action="share">${ic("share", 16)} Condividi il link</button>
@@ -2217,6 +2222,7 @@ const actions = {
   clearq: () => { S.filters.q = ""; const q = $("#q"); if (q) { q.value = ""; q.focus(); } $("#qclear")?.setAttribute("hidden", ""); renderCalBody(); },
   search: () => { S.view = "cal"; go("cal"); setTimeout(() => $("#q")?.focus(), 60); },
   toggletheme: () => { localStorage.setItem("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark"); applyTheme(); render(); },
+  setanim: (el) => { try { localStorage.setItem("anim", el.dataset.v); } catch {} applyAnim(); render(); },
   settheme: (el) => { localStorage.setItem("theme", el.dataset.v); applyTheme(); render(); },
   new: (el) => eventForm(null, el.dataset.date),
   edit: (el) => { const e = S.events.find((x) => x.id === el.dataset.id); if (e) eventForm(e); },
