@@ -121,6 +121,9 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 .seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .seg.sm button{padding:5px 11px;font-size:13px}
 .pill{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:99px;background:var(--surface-2);font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--border)}
+.calcard{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;border:1px solid var(--border);border-radius:16px;background:var(--surface);color:var(--text);cursor:pointer;font:inherit}
+.calcard:hover{border-color:var(--accent)}.calcard .logo{width:42px;height:42px;border-radius:12px;flex:none}.calcard .grow{flex:1;min-width:0}.calcard b{display:block;font-size:16px}.calcard small{color:var(--muted)}
+.calwrap{margin-bottom:10px}.calwrap .uact{margin-top:6px}.codebox{font-family:ui-monospace,monospace;overflow-wrap:anywhere;background:var(--surface-2);border-radius:10px;padding:8px 10px;display:block;margin:4px 0 10px}
 .pill.rep{background:var(--accent-soft);color:var(--accent);border-color:transparent}
 
 /* ----- card ----- */
@@ -389,17 +392,26 @@ const firebaseConfig = {
 const configured = !!firebaseConfig.apiKey && !String(firebaseConfig.apiKey).startsWith("INCOLLA");
 let loadError = "";
 let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail, signInAnonymously,
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, addDoc, deleteDoc, writeBatch,
-  query, orderBy, limit, serverTimestamp, where;
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, fbCollection, fbDoc, onSnapshot, setDoc, updateDoc, addDoc, deleteDoc, writeBatch,
+  query, orderBy, limit, serverTimestamp, where, getDoc, getDocs;
 if (configured) {
   try {
     const B = "https://www.gstatic.com/firebasejs/10.14.1/";
     const [a, au, fs] = await Promise.all([import(B + "firebase-app.js"), import(B + "firebase-auth.js"), import(B + "firebase-firestore.js")]);
     ({ initializeApp } = a);
     ({ getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail, signInAnonymously } = au);
-    ({ initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, updateDoc, addDoc, deleteDoc, writeBatch, query, orderBy, limit, serverTimestamp, where } = fs);
+    ({ initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection: fbCollection, doc: fbDoc, onSnapshot, setDoc, updateDoc, addDoc, deleteDoc, writeBatch, query, orderBy, limit, serverTimestamp, where, getDoc, getDocs } = fs);
   } catch (e) { loadError = "Impossibile caricare Firebase (controlla la connessione): " + (e && e.message ? e.message : e); }
 }
+
+/* ================= calendari multipli =================
+   Il calendario esistente resta dov'e' (radice di Firestore) e si chiama "main".
+   I calendari nuovi vivono sotto calendars/{id}/...: collection() e doc() instradano
+   da sole le raccolte "del calendario" in base al calendario aperto (S.cid). */
+const SCOPED = new Set(["subjects", "events", "eventStudents", "config", "announcements", "classinfo", "changelog", "shares", "trash", "absences"]);
+const calBase = () => (S.cid && S.cid !== "main" ? ["calendars", S.cid] : []);
+function collection(d, name, ...rest) { return d === db && SCOPED.has(name) ? fbCollection(db, ...calBase(), name, ...rest) : fbCollection(d, name, ...rest); }
+function doc(d, name, ...rest) { return d === db && SCOPED.has(name) ? fbDoc(db, ...calBase(), name, ...rest) : fbDoc(d, name, ...rest); }
 
 /* ================= utilita' ================= */
 const $ = (s, r = document) => r.querySelector(s);
@@ -512,7 +524,7 @@ if (configured && !loadError) {
 const VIEWS = ["home", "cal", "notices", "account", "class", "other", "admin"];
 const REP_VIEWS = ["class", "other", "admin"];
 const S = {
-  user: null, role: "student", name: "", hasProfile: false,
+  user: null, role: "student", name: "", hasProfile: false, pRole: "student", cid: null, mems: [], memsReady: false, cals: [], calDocs: {}, ccodes: [], mainName: "", pendingOpen: null,
   events: [], subjects: [], anns: [], log: [], info: [], openList: "", shares: [], openShare: "", range: null, users: [], codes: [], scodes: [], trash: [], cfg: {}, authReady: false,
   view: "home", cal: "month", cursor: todayStr(), selected: todayStr(),
   filters: { subject: "", type: "", q: "", past: false }, ntab: "ann",
@@ -520,7 +532,9 @@ const S = {
   evStud: {}, evLab: {}, absences: [], absErr: "", atab: "gen", abs: null,
 };
 Object.defineProperty(S, "log", { configurable: true, get() { return (S.logAll || []).filter((l) => isAdmin() || !l.byAdmin); }, set(v) { S.logAll = v; } });
-const cls = () => S.cfg.className || CLASS_NAME;
+const cls = () => S.cfg.className || (S.cid && S.cid !== "main" && S.calDocs[S.cid]?.name) || CLASS_NAME;
+const hasAccess = () => S.hasProfile || S.mems.length > 0;
+const seenKey = () => (S.cid && S.cid !== "main" ? "seen-" + S.cid : "seen");
 const isRep = () => (S.role === "admin" || (S.role === "rep" && !S.cfg.readOnly)) && !!S.user;
 const isAdmin = () => S.role === "admin" && !!S.user;
 const subj = (id) => S.subjects.find((s) => s.id === id) || { id: "", name: "Senza materia", abbr: "", color: "#8a8f98" };
@@ -1111,7 +1125,7 @@ function viewAdmin() {
   const mx = Math.max(1, ...subRows.map((r) => r[1]), ...monRows.map((r) => r[1]));
   const cfg = S.cfg;
   return `${adminHead()}
-  <p class="muted small" style="margin:-6px 0 12px;overflow-wrap:anywhere">ID account: <code>${esc(me || "")}</code> (in Firebase: Firestore → users → questo ID, il campo role deve essere “admin”)</p>
+  ${S.cid !== "main" ? `<p class="muted small" style="margin:-6px 0 12px">Calendario: <b>${esc(cls())}</b></p>` : ""}<p class="muted small" style="margin:-6px 0 12px;overflow-wrap:anywhere">ID account: <code>${esc(me || "")}</code> (in Firebase: Firestore → users → questo ID, il campo role deve essere “admin”)</p>
   ${asec("Panoramica", `<div class="stats" style="grid-template-columns:repeat(2,1fr)">
     <div class="stat"><b>${S.events.length}</b><span>eventi (${past} passati)</span></div><div class="stat"><b>${S.anns.length}</b><span>comunicazioni</span></div>
     <div class="stat"><b>${S.users.filter((u) => u.role !== "student").length}</b><span>con permessi di modifica</span></div><div class="stat"><b>${S.users.length}</b><span>accessi registrati</span></div></div>`)}
@@ -1119,7 +1133,8 @@ function viewAdmin() {
   ${asec("Accessi e permessi", people.length ? people.map(urow).join("") : '<p class="muted small">Nessun altro accesso.</p>', "Puoi dare o togliere i permessi, bloccare un rappresentante o rimuovere un accesso (dovrà rientrare con il codice).")}
   <section class="card"><div class="card-h"><h3>Codici</h3><button class="btn sm" data-action="newcode">${ic("plus", 15)} Nuovo</button></div>
     <p class="muted small" style="margin-bottom:8px">Senza un codice valido nessuno vede il calendario. Elimina un codice per non farlo usare più (chi è già entrato resta dentro).</p>
-    ${S.scodes.length + S.codes.length ? codeRows(S.scodes, "studentCodes", "Studenti") + codeRows(S.codes, "repCodes", "Rappresentanti") : '<p class="muted small">Nessun codice: crea il primo codice per gli studenti.</p>'}</section>
+    ${S.cid !== "main" ? (S.ccodes.length ? codeRows(S.ccodes.filter((c) => c.role === "student"), "calendarCodes", "Studenti") + codeRows(S.ccodes.filter((c) => c.role === "rep"), "calendarCodes", "Rappresentanti") : '<p class="muted small">Nessun codice: crea il primo.</p>')
+      : S.scodes.length + S.codes.length ? codeRows(S.scodes, "studentCodes", "Studenti") + codeRows(S.codes, "repCodes", "Rappresentanti") : '<p class="muted small">Nessun codice: crea il primo codice per gli studenti.</p>'}</section>
   <section class="card"><h3 style="margin-bottom:10px">Sito</h3><form id="siteform" class="form">
     <label>Nome della classe<input name="className" maxlength="40" value="${esc(cfg.className || "")}" placeholder="${esc(CLASS_NAME)}"></label>
     <label>Colore<select name="accent">${PALETTE_SITE.map(([v, l]) => `<option value="${v}" ${(cfg.accent || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -1183,9 +1198,30 @@ function repArea() {
 
 /* ================= render ================= */
 const unseen = () => {
-  const seen = +localStorage.getItem("seen") || 0, me = S.user?.uid;
+  const seen = +localStorage.getItem(seenKey()) || 0, me = S.user?.uid;
   return S.log.filter((l) => ms(l.at) > seen && l.userId !== me).length + S.anns.filter((a) => ms(a.createdAt) > seen && a.createdBy !== me).length;
 };
+const ROLE_LBL = { admin: "Amministratore", rep: "Rappresentante", student: "Studente", blocked: "Accesso bloccato" };
+function hubItems() {
+  const adm = S.pRole === "admin" && S.hasProfile, out = [];
+  if (S.hasProfile) out.push({ id: "main", name: S.mainName || CLASS_NAME, role: adm ? "admin" : S.pRole, main: true });
+  if (adm) S.cals.forEach((c) => out.push({ id: c.id, name: c.name || "Calendario", role: "admin" }));
+  else S.mems.forEach((m) => out.push({ id: m.id, name: S.calDocs[m.id]?.name || m.calName || "Calendario", role: m.blocked ? "blocked" : m.role, member: true }));
+  return out;
+}
+function viewHub() {
+  const adm = S.pRole === "admin" && S.hasProfile, items = hubItems();
+  const card = (c) => `<div class="calwrap"><button class="calcard" data-action="opencal" data-id="${esc(c.id)}"${c.role === "blocked" ? " disabled" : ""}><span class="logo">${ic("cal", 20)}</span><span class="grow"><b>${esc(c.name)}</b><small>${ROLE_LBL[c.role] || "Studente"}${c.main ? " · calendario principale" : ""}</small></span>${ic("right", 18)}</button>
+    ${adm ? `<div class="uact"><button class="btn sm" data-action="opencal" data-id="${esc(c.id)}" data-view="admin">${ic("edit", 14)} Gestisci</button>${c.main ? "" : `<button class="btn sm" data-action="delcal" data-id="${esc(c.id)}">${ic("trash", 14)} Elimina</button>`}</div>` : c.member ? `<div class="uact"><button class="btn sm" data-action="leavecal" data-id="${esc(c.id)}">Esci da questo calendario</button></div>` : ""}</div>`;
+  return `<div class="page-h"><h1>${adm ? "Calendari" : "I tuoi calendari"}</h1>${adm ? '<span class="pill rep">Amministratore</span>' : ""}</div>
+    ${items.length ? items.map(card).join("") : '<section class="card"><p class="muted">Non hai ancora nessun calendario: aggiungine uno con il suo codice.</p></section>'}
+    ${adm ? `<section class="card"><h3 style="margin-bottom:6px">Nuovo calendario</h3><p class="muted small" style="margin-bottom:10px">Crea un calendario separato (per un'altra classe): ha dati, materie e codici tutti suoi. Quelli già esistenti non vengono toccati.</p><button class="btn primary" data-action="newcal">${ic("plus", 16)} Crea calendario</button></section>` : ""}
+    <section class="card"><h3 style="margin-bottom:6px">Aggiungi un calendario</h3><p class="muted small" style="margin-bottom:10px">Scrivi il codice che ti ha dato il rappresentante.</p>
+      <div class="form">${S.name ? "" : '<label>Cognome e nome<input id="hubname" maxlength="60" autocomplete="name" placeholder="Es. Rossi Mario"></label>'}
+      <label>Codice<input id="hubcode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <button class="btn primary" data-action="addcal">Aggiungi</button></div></section>
+    <p style="text-align:center"><button class="btn sm" data-action="logout">Esci</button></p>`;
+}
 function viewGate() {
   return `<section class="card gate"><h2>${esc(cls())}</h2><p class="muted" style="margin:6px 0 14px">Per vedere il calendario scrivi il tuo cognome e nome e il codice che ti ha dato il rappresentante.</p>
     <div class="form"><label>Cognome e nome<input id="gname" maxlength="60" autocomplete="name" placeholder="Es. Rossi Mario"></label>
@@ -1194,13 +1230,18 @@ function viewGate() {
     <p class="muted small" style="margin-top:14px">Sei amministratore con email? <button class="btn sm" data-action="auth">Accedi con email</button></p></section>`;
 }
 function renderChrome() {
-  if (!S.hasProfile) {
+  if (hasAccess() && !S.cid) {
+    document.title = "Calendari";
+    $("#top").innerHTML = `<div class="brand"><span class="logo">${ic("cal", 17)}</span><span>I tuoi calendari</span></div><span class="spacer"></span><button class="icon-btn" data-action="toggletheme" aria-label="Cambia tema">${ic(document.documentElement.dataset.theme === "dark" ? "sun" : "moon", 20)}</button>`;
+    $("#tabs").innerHTML = ""; return;
+  }
+  if (!hasAccess()) {
     $("#top").innerHTML = `<div class="brand"><span class="logo">${ic("cal", 17)}</span><span>${esc(cls())}</span></div><span class="spacer"></span><button class="icon-btn" data-action="toggletheme" aria-label="Cambia tema">${ic(document.documentElement.dataset.theme === "dark" ? "sun" : "moon", 20)}</button>`;
     $("#tabs").innerHTML = ""; return;
   }
   const initials = (S.name || "").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const dark = document.documentElement.dataset.theme === "dark";
-  $("#top").innerHTML = `<div class="brand" role="button" tabindex="0" data-action="nav" data-view="home" style="cursor:pointer"><span class="logo">${ic("cal", 17)}</span><span>${esc(cls())}</span></div><span class="spacer"></span>
+  $("#top").innerHTML = `<button class="icon-btn" data-action="hub" aria-label="I tuoi calendari">${ic("grid4", 20)}</button><div class="brand" role="button" tabindex="0" data-action="nav" data-view="home" style="cursor:pointer"><span class="logo">${ic("cal", 17)}</span><span>${esc(cls())}</span></div><span class="spacer"></span>
     <button class="icon-btn" data-action="search" aria-label="Cerca">${ic("search", 20)}</button>
     <button class="icon-btn" data-action="toggletheme" aria-label="Cambia tema">${ic(dark ? "sun" : "moon", 20)}</button>
     <button class="avatar" data-action="nav" data-view="account" aria-label="Account">${S.user && initials ? esc(initials) : ic("user", 17)}</button>`;
@@ -1219,10 +1260,11 @@ function render() {
     main.innerHTML = `${S.setupMsg ? `<section class="card err"><h2 style="margin-bottom:8px">Problema di connessione</h2><p>${esc(S.setupMsg)}</p></section>` : `<section class="card"><h2 style="margin-bottom:8px">Manca la configurazione di Firebase</h2><p class="muted">Apri questo file HTML con un editor di testo e incolla le chiavi del tuo progetto Firebase nel blocco CONFIGURAZIONE, in cima allo script. Poi ricarica la pagina.</p></section>`}`;
     return;
   }
-  document.body.classList.toggle("gated", !S.hasProfile);
-  if (!S.authReady) { renderChrome(); main.innerHTML = '<p class="muted center">Caricamento…</p>'; return; }
-  if (!S.hasProfile) { renderChrome(); main.innerHTML = viewGate(); return; }
-  if (S.view === "notices") localStorage.setItem("seen", String(Date.now()));
+  document.body.classList.toggle("gated", !hasAccess() || !S.cid);
+  if (!S.authReady || (S.user && !S.memsReady)) { renderChrome(); main.innerHTML = '<p class="muted center">Caricamento…</p>'; return; }
+  if (!hasAccess()) { renderChrome(); main.innerHTML = viewGate(); return; }
+  if (!S.cid) { renderChrome(); main.innerHTML = viewHub(); return; }
+  if (S.view === "notices") localStorage.setItem(seenKey(), String(Date.now()));
   const pickTop = $("#absbody .attlist")?.scrollTop || 0;
   renderChrome();
   const err = S.error ? `<section class="card err"><b>${esc(S.error)}</b></section>` : "";
@@ -1261,7 +1303,7 @@ function startData() {
   if (dataOn) return;
   dataOn = true;
   const err = (e) => {
-    if (e.code === "permission-denied" && !S.hasProfile) return;
+    if (e.code === "permission-denied" && !hasAccess()) return;
     S.error = e.code === "permission-denied"
       ? "Permessi insufficienti: pubblica le regole di sicurezza di Firestore."
       : `Errore di connessione: ${e.message}`;
@@ -1299,52 +1341,110 @@ function remindTomorrow() {
   localStorage.setItem(key, "1");
   notifyChange("Domani", list.map(fullTitle).slice(0, 4).join(", "));
 }
+const calCtl = {};
 function listen() {
-  let unsubProfile = null, unsubInfo = null, unsubAdmin = null, unsubShares = null, sharesMode = null, roleKnown = false, touched = false;
-  onAuthStateChanged(auth, (user) => {
-    S.user = user; S.authReady = !user; roleKnown = false; touched = false;
-    unsubProfile?.(); unsubProfile = null; unsubInfo?.(); unsubInfo = null; S.info = [];
-    unsubAdmin?.forEach((u) => u()); unsubAdmin = null; S.users = []; S.codes = []; S.scodes = []; S.trash = []; S.absences = []; S.absErr = ""; S.abs = null; S.atab = "gen"; clearPrint();
-    unsubShares?.(); unsubShares = null; sharesMode = null; S.shares = [];
+  let unsubProfile = null, unsubMems = null, unsubCals = null, unsubInfo = null, unsubAdmin = null, unsubShares = null, sharesMode = null, roleKnown = false, touched = false, everReady = false;
+  const calSubs = new Map();
+  const detach = () => {
+    unsubInfo?.(); unsubInfo = null; S.info = [];
+    unsubAdmin?.forEach((u) => u()); unsubAdmin = null; S.users = []; S.codes = []; S.scodes = []; S.ccodes = []; S.trash = []; S.absences = []; S.absErr = ""; S.abs = null; S.atab = "gen"; clearPrint();
+    unsubShares?.(); unsubShares = null; sharesMode = null; S.shares = []; touched = false;
     stopData();
+  };
+  const canEnter = (id) => id === "main" ? S.hasProfile : (S.pRole === "admin" || S.mems.some((m) => m.id === id && !m.blocked));
+  const roleHere = () => {
+    if (S.cid === "main") return S.pRole;
+    if (S.pRole === "admin") return "admin";
+    const m = S.mems.find((x) => x.id === S.cid);
+    return m && !m.blocked && m.role === "rep" ? "rep" : "student";
+  };
+  const watchCals = () => {
+    const adm = S.pRole === "admin" && S.hasProfile;
+    if (adm && !unsubCals) unsubCals = onSnapshot(fbCollection(db, "calendars"), (q) => { S.cals = mapDocs(q).sort((x, y) => String(x.name).localeCompare(String(y.name))); S.calDocs = Object.fromEntries(S.cals.map((c) => [c.id, c])); render(); }, () => {});
+    if (!adm && unsubCals) { unsubCals(); unsubCals = null; S.cals = []; S.calDocs = {}; }
+    const want = new Set(adm || !S.user ? [] : S.mems.map((m) => m.id));
+    for (const [id, u] of calSubs) if (!want.has(id)) { u(); calSubs.delete(id); delete S.calDocs[id]; }
+    want.forEach((id) => { if (!calSubs.has(id)) calSubs.set(id, onSnapshot(fbDoc(db, "calendars", id), (d) => { if (d.exists()) S.calDocs[id] = { id, ...d.data() }; else delete S.calDocs[id]; render(); }, () => {})); });
+  };
+  const sync = () => {
+    if (!S.cid) { if (dataOn || unsubInfo || unsubAdmin || unsubShares) detach(); return; }
+    if (!canEnter(S.cid)) { detach(); S.cid = null; S.role = "student"; return; }
+    const cid = S.cid, user = S.user;
+    S.role = roleHere();
+    startData();
+    const smode = S.role === "admin" ? "all" : "mine";
+    if (sharesMode !== smode) {
+      unsubShares?.(); sharesMode = smode; let firstS = true;
+      unsubShares = onSnapshot(smode === "all" ? collection(db, "shares") : query(collection(db, "shares"), where("to", "array-contains", user.uid)), (q) => {
+        if (!firstS && smode === "mine" && !q.metadata.fromCache) q.docChanges().forEach((c) => { if (c.type === "added") notifyChange("Per te", c.doc.data().title); });
+        firstS = false; S.shares = mapDocs(q); render();
+      }, () => { S.shares = []; });
+    }
+    if (!touched) {
+      touched = true;
+      if (cid === "main") updateDoc(doc(db, "users", user.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+      else if (S.pRole !== "admin") updateDoc(fbDoc(db, "calendars", cid, "members", user.uid), { lastSeen: serverTimestamp() }).catch(() => {});
+    }
+    const absL = () => onSnapshot(collection(db, "absences"), (q) => { S.absences = mapDocs(q).filter((r) => r.date && Array.isArray(r.students)); S.absErr = ""; render(); }, (e) => { S.absErr = e.code || "errore"; render(); });
+    const trashL = () => onSnapshot(collection(db, "trash"), (q) => {
+      S.trash = mapDocs(q).sort((a, b) => ms(b.deletedAt) - ms(a.deletedAt)); render();
+      const old = S.trash.filter((t) => ms(t.deletedAt) < Date.now() - 30 * 864e5);
+      if (old.length) { const b = writeBatch(db); old.forEach((t) => b.delete(doc(db, "trash", t.id))); b.commit().then(() => dropEventStudents(old.map((t) => t.id))).catch(() => {}); }
+    }, () => {});
+    if (S.role === "admin" && !unsubAdmin) unsubAdmin = cid === "main" ? [
+      onSnapshot(collection(db, "users"), (q) => { S.users = mapDocs(q); render(); }, () => {}),
+      onSnapshot(collection(db, "repCodes"), (q) => { S.codes = mapDocs(q); render(); }, () => {}),
+      onSnapshot(collection(db, "studentCodes"), (q) => { S.scodes = mapDocs(q); render(); }, () => {}),
+      trashL(), absL(),
+    ] : [
+      onSnapshot(fbCollection(db, "calendars", cid, "members"), (q) => { S.users = mapDocs(q).map((m) => ({ ...m, createdAt: m.joinedAt })); render(); }, () => {}),
+      onSnapshot(query(fbCollection(db, "calendarCodes"), where("calId", "==", cid)), (q) => { S.ccodes = mapDocs(q); render(); }, () => {}),
+      trashL(), absL(),
+    ];
+    if (S.role !== "admin" && unsubAdmin) { unsubAdmin.forEach((u) => u()); unsubAdmin = null; S.users = []; S.codes = []; S.scodes = []; S.ccodes = []; S.trash = []; S.absences = []; S.abs = null; S.atab = "gen"; clearPrint(); }
+    if (S.role !== "student" && !unsubInfo) unsubInfo = onSnapshot(collection(db, "classinfo"), (q) => { S.info = mapDocs(q); render(); }, () => { S.info = []; });
+    if (S.role === "student" && unsubInfo) { unsubInfo(); unsubInfo = null; S.info = []; }
+  };
+  calCtl.open = (id, view) => {
+    if (!canEnter(id)) { toast("Non hai accesso a questo calendario."); return; }
+    detach(); S.cid = id; S.view = view || "home"; S.cfg = {};
+    try { history.replaceState(null, "", "#" + S.view); } catch {}
+    sync(); render(); window.scrollTo(0, 0);
+  };
+  calCtl.close = () => { detach(); S.cid = null; S.role = "student"; applyCfg(); render(); window.scrollTo(0, 0); };
+  let mainSub = null;
+  onAuthStateChanged(auth, (user) => {
+    S.user = user; S.authReady = !user; roleKnown = false; everReady = false;
+    unsubProfile?.(); unsubProfile = null; unsubMems?.(); unsubMems = null; mainSub?.(); mainSub = null;
+    detach(); S.cid = null; S.pRole = "student"; S.mems = []; S.memsReady = !user; S.pendingOpen = null; watchCals();
     if (!user) { S.role = "student"; S.name = ""; S.hasProfile = false; render(); return; }
     S.name = user.displayName || (user.email ? user.email.split("@")[0] : "");
+    unsubMems = onSnapshot(fbCollection(db, "users", user.uid, "memberships"), (q) => {
+      S.mems = mapDocs(q); S.memsReady = true;
+      if (!S.name && S.mems[0]?.displayName) S.name = S.mems[0].displayName;
+      watchCals();
+      if (S.pendingOpen && S.mems.some((m) => m.id === S.pendingOpen)) { const id = S.pendingOpen; S.pendingOpen = null; calCtl.open(id); return; }
+      if (S.cid && !canEnter(S.cid)) { detach(); S.cid = null; S.role = "student"; }
+      else sync();
+      render();
+    }, () => { S.mems = []; S.memsReady = true; render(); });
     unsubProfile = onSnapshot(doc(db, "users", user.uid), { includeMetadataChanges: true }, (d) => {
       S.authReady = true;
       const data = d.exists() ? d.data() : {};
-      const ready = d.exists() && (dataOn || !d.metadata.hasPendingWrites);
+      const ready = d.exists() && (everReady || !d.metadata.hasPendingWrites);
+      if (ready) everReady = true;
       S.hasProfile = ready;
       if (!d.metadata.hasPendingWrites || !roleKnown) {
-        S.role = ready && !data.blocked && ["rep", "admin"].includes(data.role) ? data.role : "student";
+        S.pRole = ready && !data.blocked && ["rep", "admin"].includes(data.role) ? data.role : "student";
         roleKnown = true;
       }
       if (data.displayName) S.name = data.displayName;
-      if (!ready) { if (dataOn) stopData(); render(); return; }
-      startData();
-      const smode = S.role === "admin" ? "all" : "mine";
-      if (sharesMode !== smode) {
-        unsubShares?.(); sharesMode = smode; let firstS = true;
-        unsubShares = onSnapshot(smode === "all" ? collection(db, "shares") : query(collection(db, "shares"), where("to", "array-contains", user.uid)), (q) => {
-          if (!firstS && smode === "mine" && !q.metadata.fromCache) q.docChanges().forEach((c) => { if (c.type === "added") notifyChange("Per te", c.doc.data().title); });
-          firstS = false; S.shares = mapDocs(q); render();
-        }, () => { S.shares = []; });
-      }
-      if (!touched) { touched = true; updateDoc(doc(db, "users", user.uid), { lastSeen: serverTimestamp() }).catch(() => {}); }
-      if (S.role === "admin" && !unsubAdmin) unsubAdmin = [
-        onSnapshot(collection(db, "users"), (q) => { S.users = mapDocs(q); render(); }, () => {}),
-        onSnapshot(collection(db, "repCodes"), (q) => { S.codes = mapDocs(q); render(); }, () => {}),
-        onSnapshot(collection(db, "studentCodes"), (q) => { S.scodes = mapDocs(q); render(); }, () => {}),
-        onSnapshot(collection(db, "trash"), (q) => {
-          S.trash = mapDocs(q).sort((a, b) => ms(b.deletedAt) - ms(a.deletedAt)); render();
-          const old = S.trash.filter((t) => ms(t.deletedAt) < Date.now() - 30 * 864e5);
-          if (old.length) { const b = writeBatch(db); old.forEach((t) => b.delete(doc(db, "trash", t.id))); b.commit().then(() => dropEventStudents(old.map((t) => t.id))).catch(() => {}); }
-        }, () => {}),
-        onSnapshot(collection(db, "absences"), (q) => { S.absences = mapDocs(q).filter((r) => r.date && Array.isArray(r.students)); S.absErr = ""; render(); }, (e) => { S.absErr = e.code || "errore"; render(); })];
-      if (S.role !== "admin" && unsubAdmin) { unsubAdmin.forEach((u) => u()); unsubAdmin = null; S.users = []; S.codes = []; S.scodes = []; S.trash = []; S.absences = []; S.abs = null; S.atab = "gen"; clearPrint(); }
-      if (S.role !== "student" && !unsubInfo) unsubInfo = onSnapshot(collection(db, "classinfo"), (q) => { S.info = mapDocs(q); render(); }, () => { S.info = []; });
-      if (S.role === "student" && unsubInfo) { unsubInfo(); unsubInfo = null; S.info = []; }
+      if (ready && !mainSub) mainSub = onSnapshot(fbDoc(db, "config", "site"), (c) => { S.mainName = c.exists() ? c.data().className || "" : ""; render(); }, () => {});
+      if (!ready && mainSub) { mainSub(); mainSub = null; }
+      watchCals();
+      sync();
       render();
-    }, () => { S.authReady = true; S.role = "student"; render(); });
+    }, () => { S.authReady = true; S.pRole = "student"; render(); });
   });
 }
 
@@ -1529,6 +1629,48 @@ function authModal(mode = "login") {
     <div class="sheet-f"><span class="spacer"></span><button class="btn primary" type="submit">${reg ? "Crea account" : "Accedi"}</button></div></form>`);
 }
 
+async function purgeCalendar(id) {
+  const del = async (refs) => { for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach((r) => b.delete(r)); await b.commit(); } };
+  const members = await getDocs(fbCollection(db, "calendars", id, "members"));
+  await del(members.docs.map((m) => fbDoc(db, "users", m.id, "memberships", id)));
+  for (const c of [...SCOPED, "members"]) { const q = await getDocs(fbCollection(db, "calendars", id, c)); await del(q.docs.map((d) => d.ref)); }
+  const codes = await getDocs(query(fbCollection(db, "calendarCodes"), where("calId", "==", id)));
+  await del(codes.docs.map((d) => d.ref));
+  await deleteDoc(fbDoc(db, "calendars", id));
+}
+async function createCalendar(name, withSubjects) {
+  const ref = fbDoc(fbCollection(db, "calendars")), id = ref.id, sc = codeGen("studenti"), rc = codeGen("rapp"), b = writeBatch(db), now = serverTimestamp();
+  b.set(ref, { name, createdAt: now, createdBy: S.user.uid });
+  b.set(fbDoc(db, "calendars", id, "config", "site"), { className: name, accent: "", banner: "", readOnly: false });
+  if (withSubjects) DEFAULT_SUBJECTS.forEach(([n, abbr, color]) => b.set(fbDoc(fbCollection(db, "calendars", id, "subjects")), { name: n, abbr, color }));
+  b.set(fbDoc(db, "calendarCodes", sc), { calId: id, calName: name, role: "student", attivo: true, creato: now, scade: 0 });
+  b.set(fbDoc(db, "calendarCodes", rc), { calId: id, calName: name, role: "rep", attivo: true, creato: now, scade: 0 });
+  await b.commit();
+  return { id, sc, rc };
+}
+async function memberWrite(uid, data) {
+  const b = writeBatch(db);
+  b.update(fbDoc(db, "users", uid, "memberships", S.cid), data); b.update(fbDoc(db, "calendars", S.cid, "members", uid), data);
+  await b.commit();
+}
+async function joinCalendar(code, name) {
+  let snap = null;
+  try { snap = await getDoc(fbDoc(db, "calendarCodes", code)); } catch { return null; }
+  if (!snap?.exists()) return null;
+  const c = snap.data();
+  if (c.attivo === false || (c.scade && c.scade < Date.now())) return "scaduto";
+  const uid = auth.currentUser.uid, ex = S.mems.find((m) => m.id === c.calId), mref = fbDoc(db, "users", uid, "memberships", c.calId), cref = fbDoc(db, "calendars", c.calId, "members", uid);
+  const b = writeBatch(db);
+  if (ex) {
+    if (ex.role === "student" && c.role === "rep") { b.update(mref, { role: "rep", code }); b.update(cref, { role: "rep", code }); }
+    else return c.calId;
+  } else {
+    b.set(mref, { calId: c.calId, role: c.role, code, displayName: name, calName: c.calName || "", joinedAt: serverTimestamp() });
+    b.set(cref, { displayName: name, role: c.role, code, joinedAt: serverTimestamp() });
+  }
+  await b.commit();
+  return c.calId;
+}
 async function ensureProfile(name) {
   if (S.hasProfile) return;
   throw new Error("profilo mancante");
@@ -1550,6 +1692,8 @@ async function submitAuth(form) {
       S.user = cred.user; S.hasProfile = false;
       await updateProfile(cred.user, { displayName: name });
       const code = String(fd.get("code") || "").trim();
+      const j = await joinCalendar(code, name);
+      if (j && j !== "scaduto") { S.pendingOpen = j; closeModal(); return; }
       await setDoc(doc(db, "users", cred.user.uid), { displayName: name, role: "student", createdAt: serverTimestamp(), code });
       for (const role of ["rep", "admin"]) { try { await updateDoc(doc(db, "users", cred.user.uid), { role, repCode: code }); break; } catch {} }
     }
@@ -1872,6 +2016,42 @@ let dragId = null;
 
 const actions = {
   atab: (el) => { S.atab = el.dataset.v; render(); },
+  hub: () => calCtl.close(),
+  opencal: (el) => { closeModal(); calCtl.open(el.dataset.id, el.dataset.view); },
+  addcal: async (el) => {
+    const code = ($("#hubcode")?.value || "").trim(), name = (S.name || $("#hubname")?.value || "").trim().slice(0, 60);
+    if (!code || !name) { toast("Scrivi il tuo nome e il codice."); return; }
+    el.disabled = true;
+    try {
+      const j = await joinCalendar(code, name);
+      if (j === "scaduto") { toast("Questo codice è scaduto."); return; }
+      if (j) { S.pendingOpen = j; if (S.mems.some((m) => m.id === j)) { S.pendingOpen = null; calCtl.open(j); } toast("Calendario aggiunto"); return; }
+      if (!S.hasProfile) {
+        await setDoc(doc(db, "users", auth.currentUser.uid), { displayName: name, role: "student", createdAt: serverTimestamp(), code });
+        for (const role of ["rep", "admin"]) { try { await updateDoc(doc(db, "users", auth.currentUser.uid), { role, repCode: code }); break; } catch {} }
+        toast("Calendario aggiunto"); return;
+      }
+      toast("Codice non valido o scaduto.");
+    } catch (err) { console.error(err); toast("Codice non valido o scaduto."); }
+    finally { el.disabled = false; }
+  },
+  leavecal: async (el) => {
+    if (!(await ask("Uscire dal calendario?", "Per rientrare ti servirà di nuovo il codice.", "Esci"))) return;
+    const id = el.dataset.id, uid = S.user.uid, b = writeBatch(db);
+    b.delete(fbDoc(db, "users", uid, "memberships", id)); b.delete(fbDoc(db, "calendars", id, "members", uid));
+    try { await b.commit(); } catch (err) { fail(err); }
+  },
+  newcal: () => openModal(`<form id="calform" class="form"><div class="sheet-h"><h3>Nuovo calendario</h3><button type="button" class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
+    <label>Nome (es. 3B – Liceo Rossi)<input name="name" required maxlength="40" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" name="subs" checked> Aggiungi le materie standard</label>
+    <p class="muted small">Verranno creati in automatico un codice per gli studenti e uno per i rappresentanti. Puoi aggiungerne o eliminarne quando vuoi da “Gestisci”.</p>
+    <div class="sheet-f"><span class="spacer"></span><button type="button" class="btn" data-action="closemodal">Annulla</button><button class="btn primary" type="submit">Crea</button></div></form>`),
+  delcal: async (el) => {
+    const id = el.dataset.id, name = S.calDocs[id]?.name || "questo calendario";
+    if (!(await ask(`Eliminare “${name}”?`, "Vengono cancellati eventi, comunicazioni, assenze, elenchi, codici e accessi di QUESTO calendario. Gli altri non vengono toccati. Non si può annullare.", "Elimina per sempre"))) return;
+    try { await purgeCalendar(id); toast("Calendario eliminato"); } catch (err) { fail(err); }
+  },
+  copytxt: async (el) => { try { await navigator.clipboard.writeText(el.dataset.v); toast("Copiato"); } catch { toast(el.dataset.v); } },
   stall: (el) => { const box = el.closest(".stpick"); $$(".pick:not([hidden]) input", box).forEach((x) => (x.checked = true)); pickChanged(box); },
   stnone: (el) => { const box = el.closest(".stpick"); $$(".pick:not([hidden]) input", box).forEach((x) => (x.checked = false)); pickChanged(box); },
   abssave: (el) => absSave(el),
@@ -1978,6 +2158,10 @@ const actions = {
   claim: async () => {
     const code = $("#claimcode")?.value.trim();
     if (!code) return;
+    if (S.cid !== "main") {
+      try { const j = await joinCalendar(code, S.name); toast(j === S.cid ? "Codice accettato" : "Codice non valido per questo calendario."); } catch (err) { toast("Codice non valido o scaduto."); }
+      return;
+    }
     try { await claimCode(code); toast("Codice accettato"); } catch (err) { toast(`Codice non valido o regole non aggiornate. Dettaglio: ${err?.code || err?.message || err}`); }
   },
   newann: () => annForm(),
@@ -1987,6 +2171,9 @@ const actions = {
     el.disabled = true;
     try {
       const user = auth.currentUser || (await signInAnonymously(auth)).user;
+      const j = await joinCalendar(code, name);
+      if (j === "scaduto") { el.disabled = false; toast("Questo codice è scaduto."); return; }
+      if (j) { S.pendingOpen = j; if (S.mems.some((m) => m.id === j)) { S.pendingOpen = null; calCtl.open(j); } el.disabled = false; return; }
       await setDoc(doc(db, "users", user.uid), { displayName: name, role: "student", createdAt: serverTimestamp(), code });
     } catch (err) {
       console.error(err); el.disabled = false;
@@ -1999,15 +2186,18 @@ const actions = {
   setrole: async (el) => {
     const r = el.dataset.role;
     if (!(await ask(r === "rep" ? "Dare i permessi?" : "Togliere i permessi?", r === "rep" ? "Potrà modificare calendario ed elenchi." : "Tornerà a poter solo consultare.", "Conferma"))) return;
-    try { await updateDoc(doc(db, "users", el.dataset.id), { role: r }); } catch (err) { fail(err); }
+    try { if (S.cid !== "main") await memberWrite(el.dataset.id, { role: r }); else await updateDoc(doc(db, "users", el.dataset.id), { role: r }); } catch (err) { fail(err); }
   },
-  blockuser: async (el) => { try { await updateDoc(doc(db, "users", el.dataset.id), { blocked: el.dataset.v === "1" }); } catch (err) { fail(err); } },
+  blockuser: async (el) => { try { if (S.cid !== "main") await memberWrite(el.dataset.id, { blocked: el.dataset.v === "1" }); else await updateDoc(doc(db, "users", el.dataset.id), { blocked: el.dataset.v === "1" }); } catch (err) { fail(err); } },
   deluser: async (el) => {
     if (!(await ask("Rimuovere questo accesso?", "Dovrà rientrare con il codice della classe.", "Rimuovi"))) return;
-    try { await deleteDoc(doc(db, "users", el.dataset.id)); } catch (err) { fail(err); }
+    try {
+      if (S.cid !== "main") { const b = writeBatch(db); b.delete(fbDoc(db, "users", el.dataset.id, "memberships", S.cid)); b.delete(fbDoc(db, "calendars", S.cid, "members", el.dataset.id)); await b.commit(); }
+      else await deleteDoc(doc(db, "users", el.dataset.id));
+    } catch (err) { fail(err); }
   },
   newcode: () => openModal(`<form id="codeform" class="form"><div class="sheet-h"><h3>Nuovo codice</h3><button type="button" class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
-    <label>Per chi<select name="col"><option value="studentCodes">Studenti (solo consultazione)</option><option value="repCodes">Rappresentanti (possono modificare)</option></select></label>
+    <label>Per chi<select name="col">${S.cid !== "main" ? '<option value="student">Studenti (solo consultazione)</option><option value="rep">Rappresentanti (possono modificare)</option>' : '<option value="studentCodes">Studenti (solo consultazione)</option><option value="repCodes">Rappresentanti (possono modificare)</option>'}</select></label>
     <label>Validità<select name="exp"><option value="0">Senza scadenza</option><option value="1">24 ore</option><option value="7">7 giorni</option><option value="30">30 giorni</option></select></label>
     <label>Codice (lungo, senza “/”)<input name="v" required minlength="6" maxlength="60" value="${codeGen("classe")}" autocomplete="off"></label>
     <div class="sheet-f"><span class="spacer"></span><button type="button" class="btn" data-action="closemodal">Annulla</button><button class="btn primary" type="submit">Crea</button></div></form>`),
@@ -2284,7 +2474,27 @@ function bind() {
     else if (f.id === "authform") submitAuth(f);
     else if (f.id === "codeform") {
       const fd = new FormData(f), v = String(fd.get("v")).trim().replace(/\//g, ""), days = +fd.get("exp");
+      if (S.cid !== "main") {
+        const role = String(fd.get("col")), cid = S.cid;
+        (async () => {
+          for (const col of ["studentCodes", "repCodes", "calendarCodes"]) { let ex = false; try { ex = (await getDoc(fbDoc(db, col, v))).exists(); } catch {} if (ex) { toast("Questo codice esiste già: scegline un altro."); return; } }
+          await setDoc(fbDoc(db, "calendarCodes", v), { calId: cid, calName: cls(), role, attivo: true, creato: serverTimestamp(), scade: days ? Date.now() + days * 864e5 : 0 });
+          closeModal(); toast("Codice creato");
+        })().catch(fail);
+        return;
+      }
       setDoc(doc(db, String(fd.get("col")), v), { attivo: true, creato: serverTimestamp(), scade: days ? Date.now() + days * 864e5 : 0 }).then(() => { closeModal(); toast("Codice creato"); }).catch(fail);
+    }
+    else if (f.id === "calform") {
+      const fd = new FormData(f), name = String(fd.get("name") || "").trim(); if (!name) return;
+      const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+      createCalendar(name, fd.get("subs") === "on").then(({ id, sc, rc }) => {
+        openModal(`<div class="sheet-h"><h3>Calendario creato</h3><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
+          <p style="margin-bottom:6px"><b>${esc(name)}</b> è pronto. Dai questi codici alla classe (nella schermata “Aggiungi un calendario”):</p>
+          <span class="muted small">Studenti (solo consultazione)</span><code class="codebox">${esc(sc)}</code><button class="btn sm" data-action="copytxt" data-v="${esc(sc)}">Copia</button>
+          <div style="height:10px"></div><span class="muted small">Rappresentanti (possono modificare)</span><code class="codebox">${esc(rc)}</code><button class="btn sm" data-action="copytxt" data-v="${esc(rc)}">Copia</button>
+          <div class="sheet-f"><span class="spacer"></span><button class="btn" data-action="closemodal">Chiudi</button><button class="btn primary" data-action="opencal" data-id="${id}" data-view="admin">Gestisci</button></div>`);
+      }).catch((err) => { btn.disabled = false; fail(err); });
     }
     else if (f.id === "noteform") {
       const l = S.info.find((x) => x.id === f.dataset.id); if (!l) return;
@@ -2301,7 +2511,7 @@ function bind() {
     else if (f.id === "siteform") {
       const fd = new FormData(f);
       setDoc(doc(db, "config", "site"), { className: String(fd.get("className") || "").trim(), accent: String(fd.get("accent") || ""), banner: String(fd.get("banner") || "").trim(), readOnly: fd.get("readOnly") === "on" }, { merge: true })
-        .then(() => toast("Salvato")).catch(fail);
+        .then(() => { const nm = String(fd.get("className") || "").trim(); if (S.cid !== "main" && nm) updateDoc(fbDoc(db, "calendars", S.cid), { name: nm }).catch(() => {}); toast("Salvato"); }).catch(fail);
     }
     else if (f.id === "yearform") {
       if (String(new FormData(f).get("v")).trim().toUpperCase() !== "ARCHIVIA") { toast("Scrivi ARCHIVIA per confermare."); return; }
