@@ -129,7 +129,36 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 
 /* ----- card ----- */
 .asec{padding:0}.asec>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 16px;cursor:pointer;list-style:none}.asec>summary::-webkit-details-marker{display:none}.asec>summary h3{margin:0!important}.asec>.chev{display:none}.asec .chev{display:inline-flex;transition:transform .2s;color:var(--muted)}.asec[open]>summary .chev{transform:rotate(90deg)}.asec>:not(summary){margin-left:16px;margin-right:16px}.asec>:last-child{margin-bottom:16px}
-.hero{position:relative;overflow:hidden;border-radius:22px;padding:20px 18px 18px;margin-bottom:16px;color:#fff;background:linear-gradient(135deg,var(--hc),color-mix(in srgb,var(--hc) 70%,#000))}.hero:after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.12)}
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:20px 18px 18px;margin-bottom:16px;color:#fff;background:linear-gradient(135deg,var(--hc),color-mix(in srgb,var(--hc) 70%,#000))}.hero{isolation:isolate;contain:paint}.hero>*{position:relative;z-index:1}
+.hero:before,.hero:after{content:"";position:absolute;pointer-events:none;z-index:0;will-change:transform,opacity;animation-delay:calc(var(--ph,0s) * -1);animation-iteration-count:infinite;animation-timing-function:linear}
+@keyframes hpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+@keyframes hdrift{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(36px,24px,0)}}
+@keyframes hdrift2{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(-40px,-18px,0)}}
+@keyframes hwave{to{transform:translate3d(-220px,0,0)}}
+@keyframes hwave2{to{transform:translate3d(260px,0,0)}}
+@keyframes htwinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.hero.d-cerchio:after{right:-70px;top:-70px;width:230px;height:230px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,.06) 70%);animation:hpulse 10s ease-in-out infinite}
+.hero.d-cerchio:before{left:-60px;bottom:-90px;width:190px;height:190px;border-radius:50%;background:rgba(255,255,255,.1);animation:hpulse 12s ease-in-out infinite reverse}
+.hero.d-aurora:before{left:-60px;top:-80px;width:280px;height:280px;background:radial-gradient(circle,rgba(255,255,255,.4),transparent 62%);animation:hdrift 12s ease-in-out infinite}
+.hero.d-aurora:after{right:-80px;bottom:-110px;width:320px;height:320px;background:radial-gradient(circle,rgba(255,214,250,.38),transparent 62%);animation:hdrift2 15s ease-in-out infinite}
+.hero.d-onde:after{left:0;bottom:-2px;width:calc(100% + 220px);height:76px;background:radial-gradient(circle at 50% 100%,rgba(255,255,255,.17) 64px,transparent 65px) 0 0/220px 76px repeat-x;animation:hwave 12s linear infinite}
+.hero.d-onde:before{left:-260px;bottom:-2px;width:calc(100% + 260px);height:54px;background:radial-gradient(circle at 50% 100%,rgba(255,255,255,.12) 46px,transparent 47px) 0 0/260px 54px repeat-x;animation:hwave2 20s linear infinite}
+.hero.d-stelle:after{inset:0;background:radial-gradient(1.8px 1.8px at 12% 24%,#fff,transparent),radial-gradient(1.4px 1.4px at 78% 18%,#fff,transparent),radial-gradient(2px 2px at 90% 62%,#fff,transparent),radial-gradient(1.4px 1.4px at 38% 80%,#fff,transparent),radial-gradient(1.8px 1.8px at 62% 46%,#fff,transparent),radial-gradient(1.4px 1.4px at 6% 70%,#fff,transparent);animation:htwinkle 6s ease-in-out infinite}
+.hero.d-stelle:before{inset:0;background:radial-gradient(1.6px 1.6px at 24% 56%,#fff,transparent),radial-gradient(2px 2px at 52% 14%,#fff,transparent),radial-gradient(1.4px 1.4px at 86% 40%,#fff,transparent),radial-gradient(1.8px 1.8px at 70% 86%,#fff,transparent),radial-gradient(1.4px 1.4px at 44% 36%,#fff,transparent);animation:htwinkle 6s ease-in-out infinite;animation-delay:calc((var(--ph,0s) - 3s) * -1)}
+@keyframes hrise{to{transform:translate3d(0,-170px,0)}}
+@keyframes hrise2{to{transform:translate3d(0,-230px,0)}}
+@keyframes hfall{to{transform:translate3d(0,210px,0)}}
+@keyframes hfall2{to{transform:translate3d(0,250px,0)}}
+@keyframes hshoot{0%{transform:translate3d(0,0,0) rotate(-28deg);opacity:0}4%{opacity:1}30%{transform:translate3d(-380px,210px,0) rotate(-28deg);opacity:0}100%{transform:translate3d(-380px,210px,0) rotate(-28deg);opacity:0}}
+.hero.d-bolle:after{left:0;right:0;top:0;bottom:-170px;background:radial-gradient(circle 22px at 8% 40px,transparent 58%,rgba(255,255,255,0.36) 63%,rgba(255,255,255,0.09) 74%,transparent 78%),radial-gradient(circle 13px at 40% 120px,rgba(255,255,255,0.2),rgba(255,255,255,0.05) 70%,transparent 75%),radial-gradient(circle 29px at 72% 70px,transparent 58%,rgba(255,255,255,0.3) 63%,rgba(255,255,255,0.07) 74%,transparent 78%),radial-gradient(circle 10px at 92% 140px,rgba(255,255,255,0.22),rgba(255,255,255,0.06) 70%,transparent 75%);background-size:100% 170px;background-repeat:repeat-y;animation:hrise 10s linear infinite}
+.hero.d-bolle:before{left:0;right:0;top:0;bottom:-230px;background:radial-gradient(circle 18px at 26% 50px,transparent 58%,rgba(255,255,255,0.3) 63%,rgba(255,255,255,0.07) 74%,transparent 78%),radial-gradient(circle 24px at 58% 150px,rgba(255,255,255,0.16),rgba(255,255,255,0.04) 70%,transparent 75%),radial-gradient(circle 16px at 86% 20px,transparent 58%,rgba(255,255,255,0.28) 63%,rgba(255,255,255,0.07) 74%,transparent 78%);background-size:100% 230px;background-repeat:repeat-y;animation:hrise2 15s linear infinite}
+.hero.d-meteore:before,.hero.d-meteore:after{width:150px;height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff);box-shadow:0 0 8px 1px rgba(255,255,255,.55);animation-timing-function:ease-in;animation-iteration-count:infinite}
+.hero.d-meteore:before{right:-10px;top:12%;animation-name:hshoot;animation-duration:6s}
+.hero.d-meteore:after{right:22%;top:-6px;animation-name:hshoot;animation-duration:10s;animation-delay:calc((var(--ph,0s) - 3s) * -1)}
+.hero.d-neve:after{left:0;right:0;top:-210px;bottom:0;background:radial-gradient(2.6px 2.6px at 10% 20px,#fff,transparent),radial-gradient(2px 2px at 30% 120px,rgba(255,255,255,.9),transparent),radial-gradient(3px 3px at 52% 60px,#fff,transparent),radial-gradient(2px 2px at 70% 170px,rgba(255,255,255,.9),transparent),radial-gradient(2.4px 2.4px at 88% 90px,#fff,transparent),radial-gradient(1.8px 1.8px at 20% 190px,rgba(255,255,255,.8),transparent);background-size:100% 210px;background-repeat:repeat-y;animation:hfall 12s linear infinite}
+.hero.d-neve:before{left:0;right:0;top:-250px;bottom:0;background:radial-gradient(1.8px 1.8px at 6% 40px,rgba(255,255,255,.75),transparent),radial-gradient(2.2px 2.2px at 40% 200px,rgba(255,255,255,.8),transparent),radial-gradient(1.8px 1.8px at 62% 130px,rgba(255,255,255,.75),transparent),radial-gradient(2.2px 2.2px at 80% 20px,rgba(255,255,255,.8),transparent),radial-gradient(1.6px 1.6px at 95% 220px,rgba(255,255,255,.7),transparent);background-size:100% 250px;background-repeat:repeat-y;animation:hfall2 20s linear infinite}
+.hero.d-nessuna:before,.hero.d-nessuna:after{display:none}
+@media (prefers-reduced-motion:reduce){.hero:before,.hero:after{animation:none!important}}
 .hero h1{color:#fff;font-size:26px;margin:0}.hero .date{opacity:.85;margin-top:2px;font-size:14px}.hero .sub{margin:12px 0 0;font-size:15px;line-height:1.4;max-width:34em;position:relative}.hero .hstats{display:flex;gap:8px;margin-top:14px;position:relative;flex-wrap:wrap}.hero .hstats span{background:rgba(255,255,255,.18);border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
 .card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
@@ -741,7 +770,7 @@ function viewHome() {
   const upcoming = S.events.filter((e) => e.date > t).sort(byDay).slice(0, 8);
   const next = S.events.filter((e) => e.date >= t && TYPES[e.type]?.strong).sort(byDay)[0];
   const imp = S.anns.find((a) => a.important && Date.now() - ms(a.createdAt) < 14 * 864e5);
-  const first = (S.name || "").split(" ")[0];
+  const first = S.name ? firstName(S.name) : "";
 
   let nextCard;
   if (next) {
@@ -758,7 +787,7 @@ function viewHome() {
   const weekN = S.events.filter((e) => e.date > t && e.date <= addDays(t, 7)).length;
   const sub = S.cfg.homeMsg || (today.some((e) => TYPES[e.type]?.strong) ? "Oggi c'è qualcosa di importante: respira, sei più pronto di quanto pensi." : "Ecco cosa ti aspetta: con un po' di calma, andrà benissimo.");
   const hc = /^#[0-9a-f]{6}$/i.test(S.cfg.homeColor || "") ? S.cfg.homeColor : "var(--accent)";
-  return `<section class="hero" style="--hc:${hc}"><h1>${first ? `${greet}, ${esc(first)}` : esc(cls())}</h1><div class="date">${longDate(t)}</div><p class="sub">${esc(sub)}</p>
+  return `<section class="hero d-${decoOf(S.cfg.homeDeco, "cerchio")}" style="--hc:${hc};--ph:${((Date.now() / 1000) % 60).toFixed(2)}s"><h1>${first ? `${greet}, ${esc(first)}` : esc(cls())}</h1><div class="date">${longDate(t)}</div><p class="sub">${esc(sub)}</p>
     <div class="hstats"><span>Oggi: ${today.length ? today.length + (today.length === 1 ? " impegno" : " impegni") : "nessun impegno"}</span><span>Prossimi 7 giorni: ${weekN}</span></div></section>
   ${imp ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Comunicazione importante</span><h3>${esc(imp.title)}</h3>${imp.body ? `<p>${esc(imp.body)}</p>` : ""}</div></section>` : ""}
   ${isAdmin() && S.events.some((e) => occurs(e, addDays(t, 1))) ? `<section class="card banner">${ic("clock", 20)}<div><span class="eyebrow">Domani</span>${S.events.filter((e) => occurs(e, addDays(t, 1))).sort(strongFirst).map((e) => `<p><b>${esc(fullTitle(e))}</b> · ${esc(subj(e.subjectId).name)}${e.time ? " · " + esc(timeRange(e)) : ""}</p>`).join("")}</div></section>` : ""}
@@ -1153,6 +1182,8 @@ const tms = (t) => (t && t.toMillis ? t.toMillis() : typeof t === "number" ? t :
 const fdt = (t) => (tms(t) ? new Date(tms(t)).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "mai");
 const pkey = (s) => norm(String(s)).replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(Boolean).sort().join(" ");
 const templates = () => S.info.filter((x) => x.kind === "tpl");
+const DECO = [["cerchio", "Cerchi che respirano"], ["aurora", "Aurora"], ["bolle", "Bolle che salgono"], ["onde", "Onde"], ["meteore", "Meteore"], ["neve", "Neve"], ["stelle", "Stelle"], ["nessuna", "Nessuna"]];
+const decoOf = (v, d) => { v = { puntini: "bolle", righe: "meteore" }[v] || v; return DECO.some(([k]) => k === v) ? v : d; };
 const PALETTE_SITE = [["", "Blu (predefinito)"], ["#b3202c", "Rosso"], ["#1f8f50", "Verde"], ["#7c4dd6", "Viola"], ["#d9731f", "Arancione"], ["#2b2f36", "Grafite"]];
 const aopenGet = () => { try { return JSON.parse(localStorage.getItem("aopen") || "{}"); } catch { return {}; } };
 const asec = (title, body, desc = "") => `<details class="card asec" data-k="${esc(title)}"${aopenGet()[title] ?? (title === "Panoramica") ? " open" : ""}><summary><h3>${title}</h3><span class="chev">${ic("right", 18)}</span></summary>${desc ? `<p class="muted small" style="margin:8px 0">${desc}</p>` : '<div style="height:8px"></div>'}${body}</details>`;
@@ -1203,6 +1234,7 @@ function viewAdmin() {
     <label>Nome della classe<input name="className" maxlength="40" value="${esc(cfg.className || "")}" placeholder="${esc(CLASS_NAME)}"></label>
     <label>Colore<select name="accent">${PALETTE_SITE.map(([v, l]) => `<option value="${v}" ${(cfg.accent || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label>Messaggio nella home (vuoto = frase predefinita)<input name="homeMsg" maxlength="140" value="${esc(cfg.homeMsg || "")}" placeholder="Es. Forza ragazzi, manca poco alle vacanze!"></label>
+    <label>Decorazione della home<select name="homeDeco">${DECO.map(([k, l]) => `<option value="${k}" ${decoOf(cfg.homeDeco, "cerchio") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
     <label>Colore della home<select name="homeColor">${PALETTE_SITE.map(([v, l]) => `<option value="${v}" ${(cfg.homeColor || "") === v ? "selected" : ""}>${v ? l : "Come il colore del sito"}</option>`).join("")}</select></label>
     <label>Avviso fisso per tutta la classe (vuoto = nessuno)<textarea name="banner" rows="2" maxlength="300">${esc(cfg.banner || "")}</textarea></label>
     <label class="check"><input type="checkbox" name="readOnly" ${cfg.readOnly ? "checked" : ""}> Sola lettura: i rappresentanti non possono modificare</label>
@@ -1258,7 +1290,7 @@ function repArea() {
     <div class="list-actions" style="margin:0 0 18px"><button class="btn primary" data-action="new">${ic("plus", 16)} Nuovo evento</button><button class="btn" data-action="newann">${ic("bell", 16)} Nuova comunicazione</button><button class="btn" data-action="impopen">${ic("download", 16)} Importa da Google Calendar</button></div>
     <h3 style="margin-bottom:10px">Materie</h3>
     ${S.subjects.map((s) => `<div class="subj-row" data-sid="${s.id}"><input type="color" value="${esc(s.color)}" data-sf="color" aria-label="Colore"><input data-sf="name" value="${esc(s.name)}" maxlength="60" aria-label="Nome"><input class="abbr" data-sf="abbr" value="${esc(s.abbr || "")}" maxlength="8" placeholder="Abbr." aria-label="Abbreviazione"><button class="icon-btn" data-action="delsubj" data-id="${s.id}" aria-label="Elimina materia">${ic("trash", 17)}</button></div>`).join("")}
-    <div class="list-actions" style="margin-top:6px"><button class="btn sm" data-action="addsubj">${ic("plus", 15)} Aggiungi materia</button>${S.subjects.length ? "" : `<button class="btn sm" data-action="seed">Aggiungi le materie di esempio</button>`}</div>
+    <div class="list-actions" style="margin-top:6px"><button class="btn sm" data-action="addsubj">${ic("plus", 15)} Aggiungi materia</button></div>
     <p class="muted small" style="margin-top:8px">Le modifiche alle materie sono salvate subito.</p></section>`;
 }
 
@@ -1279,13 +1311,14 @@ function viewHub() {
   const adm = S.pRole === "admin" && S.hasProfile, items = hubItems();
   const card = (c) => `<div class="calwrap"><button class="calcard" data-action="opencal" data-id="${esc(c.id)}"${c.role === "blocked" ? " disabled" : ""}><span class="logo">${ic("cal", 20)}</span><span class="grow"><b>${esc(c.name)}</b><small>${ROLE_LBL[c.role] || "Studente"}${c.main ? " · Calendario Principale" : ""}</small></span>${ic("right", 18)}</button>
     ${adm ? `<div class="uact"><button class="btn sm" data-action="opencal" data-id="${esc(c.id)}" data-view="admin">${ic("edit", 14)} Gestisci</button>${c.main ? "" : `<button class="btn sm" data-action="delcal" data-id="${esc(c.id)}">${ic("trash", 14)} Elimina</button>`}</div>` : c.member ? `<div class="uact"><button class="btn sm" data-action="leavecal" data-id="${esc(c.id)}">Esci da questo calendario</button></div>` : ""}</div>`;
-  const hr = new Date().getHours(), greet = hr < 6 ? "Buonanotte" : hr < 13 ? "Buongiorno" : hr < 18 ? "Buon pomeriggio" : "Buonasera", first = (S.name || "").split(" ")[0];
+  const hr = new Date().getHours(), greet = hr < 6 ? "Buonanotte" : hr < 13 ? "Buongiorno" : hr < 18 ? "Buon pomeriggio" : "Buonasera", first = S.name ? firstName(S.name) : "";
   const hc = /^#[0-9a-f]{6}$/i.test(S.hubCfg.color || "") ? S.hubCfg.color : "var(--accent)";
-  const hero = `<section class="hero" style="--hc:${hc}"><h1>${first ? `${greet}, ${esc(first)}` : adm ? "Calendari" : "I tuoi calendari"}</h1><div class="date">${longDate(todayStr())}</div>
+  const hero = `<section class="hero d-${decoOf(S.hubCfg.deco, "bolle")}" style="--hc:${hc};--ph:${((Date.now() / 1000) % 60).toFixed(2)}s"><h1>${first ? `${greet}, ${esc(first)}` : adm ? "Calendari" : "I tuoi calendari"}</h1><div class="date">${longDate(todayStr())}</div>
     <p class="sub">${esc(S.hubCfg.msg || (adm ? "Da qui gestisci tutti i calendari: aprine uno o creane di nuovi." : "Bentornato! Scegli il calendario che vuoi aprire."))}</p>
     <div class="hstats"><span>${items.length} ${items.length === 1 ? "calendario" : "calendari"}</span>${adm ? "<span>Amministratore</span>" : ""}</div></section>`;
   return `${hero}
     ${adm ? asec("Personalizza questa pagina", `<form id="hubform" class="form"><label>Messaggio (vuoto = frase predefinita)<input name="msg" maxlength="140" value="${esc(S.hubCfg.msg || "")}" placeholder="Es. Buon rientro a tutti!"></label>
+      <label>Decorazione<select name="deco">${DECO.map(([k, l]) => `<option value="${k}" ${decoOf(S.hubCfg.deco, "bolle") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>Colore<select name="color">${PALETTE_SITE.map(([v, l]) => `<option value="${v}" ${(S.hubCfg.color || "") === v ? "selected" : ""}>${v ? l : "Come il colore del sito"}</option>`).join("")}</select></label>
       <div class="sheet-f" style="margin-top:0"><button class="btn primary" type="submit">Salva</button></div></form>`, "Vale per tutti: è la pagina che vedono studenti e rappresentanti prima di aprire un calendario.") : ""}
     ${items.length ? items.map(card).join("") : '<section class="card"><p class="muted">Non hai ancora nessun calendario: aggiungine uno con il suo codice.</p></section>'}
@@ -2583,7 +2616,7 @@ function bind() {
     }
     else if (f.id === "hubform") {
       const fd = new FormData(f);
-      setDoc(fbDoc(db, "hubConfig", "site"), { msg: String(fd.get("msg") || "").trim(), color: String(fd.get("color") || "") }).then(() => toast("Salvato")).catch(fail);
+      setDoc(fbDoc(db, "hubConfig", "site"), { msg: String(fd.get("msg") || "").trim(), color: String(fd.get("color") || ""), deco: String(fd.get("deco") || "bolle") }).then(() => toast("Salvato")).catch(fail);
     }
     else if (f.id === "calform") {
       const fd = new FormData(f), name = String(fd.get("name") || "").trim(); if (!name) return;
@@ -2610,7 +2643,7 @@ function bind() {
     }
     else if (f.id === "siteform") {
       const fd = new FormData(f);
-      setDoc(doc(db, "config", "site"), { className: String(fd.get("className") || "").trim(), accent: String(fd.get("accent") || ""), banner: String(fd.get("banner") || "").trim(), homeMsg: String(fd.get("homeMsg") || "").trim(), homeColor: String(fd.get("homeColor") || ""), readOnly: fd.get("readOnly") === "on" }, { merge: true })
+      setDoc(doc(db, "config", "site"), { className: String(fd.get("className") || "").trim(), accent: String(fd.get("accent") || ""), banner: String(fd.get("banner") || "").trim(), homeMsg: String(fd.get("homeMsg") || "").trim(), homeColor: String(fd.get("homeColor") || ""), homeDeco: String(fd.get("homeDeco") || "cerchio"), readOnly: fd.get("readOnly") === "on" }, { merge: true })
         .then(() => { const nm = String(fd.get("className") || "").trim(); if (S.cid !== "main" && nm) updateDoc(fbDoc(db, "calendars", S.cid), { name: nm }).catch(() => {}); toast("Salvato"); }).catch(fail);
     }
     else if (f.id === "yearform") {
