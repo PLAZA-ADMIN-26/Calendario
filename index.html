@@ -278,6 +278,10 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 .dayh small{color:var(--muted);font-weight:500}
 .dayh.today{color:var(--accent)}
 .agenda-top{margin-bottom:6px}
+#viewas{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:24;display:flex;align-items:center;gap:6px;padding:3px 3px 3px 12px;border-radius:99px;background:var(--card,#fff);border:2px solid var(--accent);box-shadow:0 4px 16px rgba(0,0,0,.18);font-size:12px;white-space:nowrap}
+#viewas span{font-weight:600}
+#viewas button{border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;padding:6px 12px;border-radius:99px;cursor:pointer}
+@media(min-width:900px){#viewas{bottom:16px;left:auto;right:100px;transform:none}}
 .fab{position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:25;width:56px;height:56px;border-radius:18px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .15s}
 .fab:hover{transform:scale(1.05)}
 @media(min-width:900px){.fab{bottom:28px;right:32px}}
@@ -523,7 +527,7 @@ const SCHOOLS = (() => {
       ["Liceo Musicale", [...lic, "Geografia", "Filosofia", "Fisica", "Scienze naturali", "Storia dell'arte", "Esecuzione e interpretazione", "Teoria, analisi e composizione", "Storia della musica", "Musica d'insieme", "Tecnologie musicali"]],
       ["Liceo Coreutico", [...lic, "Geografia", "Filosofia", "Fisica", "Scienze naturali", "Storia dell'arte", "Tecniche della danza", "Laboratorio coreutico", "Laboratorio coreografico", "Teoria e pratica musicale per la danza", "Storia della danza", "Storia della musica"]],
       ["Liceo del Made in Italy", ["Italiano", "Inglese", "Seconda lingua straniera", "Storia", "Geografia", "Matematica", "Fisica", "Scienze naturali", "Diritto ed Economia", "Economia e gestione d'impresa", "Storia dell'arte e del design", "Filiere produttive", "Scienze motorie", "Religione"]],
-      ["Liceo Europeo (sperimentale)", ["Italiano", "Latino", "Lingua straniera 1", "Lingua straniera 2", "Lingua straniera 3", "Storia", "Geografia", "Filosofia", "Diritto ed Economia", "Matematica", "Informatica", "Fisica", "Scienze naturali", "Storia dell'arte", "Scienze motorie", "Religione"]],
+      ["Liceo Europeo", ["Italiano", "Latino", "Lingua straniera 1", "Lingua straniera 2", "Lingua straniera 3", "Storia", "Geografia", "Filosofia", "Diritto ed Economia", "Matematica", "Informatica", "Fisica", "Scienze naturali", "Storia dell'arte", "Scienze motorie", "Religione"]],
     ]),
     ...g("Istituti tecnici – Economico", [
       ["Tecnico – Amministrazione, Finanza e Marketing", [...tec, "Seconda lingua comunitaria", "Geografia", "Fisica", "Chimica", "Informatica", "Economia aziendale", "Diritto", "Economia politica"]],
@@ -576,6 +580,7 @@ const P = {
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   x: '<path d="M18 6L6 18M6 6l12 12"/>',
   edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>',
   trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>',
   download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
@@ -622,8 +627,9 @@ Object.defineProperty(S, "log", { configurable: true, get() { return (S.logAll |
 const cls = () => S.cfg.className || (S.cid && S.cid !== "main" && S.calDocs[S.cid]?.name) || CLASS_NAME;
 const hasAccess = () => S.hasProfile || S.mems.length > 0;
 const seenKey = () => (S.cid && S.cid !== "main" ? "seen-" + S.cid : "seen");
-const isRep = () => (S.role === "admin" || (S.role === "rep" && !S.cfg.readOnly)) && !!S.user;
-const isAdmin = () => S.role === "admin" && !!S.user;
+const effRole = () => (S.role === "admin" && S.viewAs ? S.viewAs : S.role);
+const isRep = () => (effRole() === "admin" || (effRole() === "rep" && !S.cfg.readOnly)) && !!S.user;
+const isAdmin = () => effRole() === "admin" && !!S.user;
 const subj = (id) => S.subjects.find((s) => s.id === id) || { id: "", name: "Senza materia", abbr: "", color: "#8a8f98" };
 const mapDocs = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
 const evData = (e) => ({
@@ -653,7 +659,7 @@ function toast(msg, actionLabel, action) {
 }
 const fail = (err) => {
   console.error(err);
-  toast(err?.code === "permission-denied" ? `Operazione non consentita (permission-denied). Ruolo letto dal sito: ${S.role}. Controlla le regole Firestore e il ruolo del tuo account.` : `Errore: ${err?.message || err}`);
+  toast(err?.code === "permission-denied" ? `Operazione non consentita (permission-denied). Ruolo letto dal sito: ${S.role}${S.cfg.readOnly ? ", calendario in SOLA LETTURA" : ""}. Controlla le regole Firestore e il ruolo del tuo account.` : `Errore: ${err?.message || err}`);
 };
 
 let modalEl = null, pendingAsk = null;
@@ -1194,7 +1200,7 @@ const bar = (label, n, max, color) => `<div class="bar"><span>${esc(label)}</spa
 function codeRows(list, col, label) {
   return list.map((c) => {
     const exp = c.scade ? (c.scade < Date.now() ? "scaduto" : "scade " + fdt(c.scade)) : "senza scadenza";
-    return `<div class="crow"><div class="grow"><b style="font-family:ui-monospace,monospace;overflow-wrap:anywhere">${esc(c.id)}</b><span>${label} · ${exp}</span></div><button class="icon-btn sm" data-action="delcode" data-col="${col}" data-id="${esc(c.id)}" aria-label="Elimina">${ic("trash", 16)}</button></div>`;
+    return `<div class="crow"><div class="grow"><b style="font-family:ui-monospace,monospace;overflow-wrap:anywhere">${esc(c.id)}</b><span>${label} · ${exp}</span></div><button class="icon-btn sm" data-action="copytxt" data-v="${esc(c.id)}" aria-label="Copia codice" title="Copia codice">${ic("copy", 16)}</button><button class="icon-btn sm" data-action="delcode" data-col="${col}" data-id="${esc(c.id)}" aria-label="Elimina">${ic("trash", 16)}</button></div>`;
   }).join("");
 }
 function viewAdmin() {
@@ -1227,6 +1233,7 @@ function viewAdmin() {
   ${asec("Panoramica", `<div class="stats" style="grid-template-columns:repeat(2,1fr)">
     <div class="stat"><b>${S.events.length}</b><span>eventi (${past} passati)</span></div><div class="stat"><b>${S.anns.length}</b><span>comunicazioni</span></div>
     <div class="stat"><b>${S.users.filter((u) => u.role !== "student").length}</b><span>con permessi di modifica</span></div><div class="stat"><b>${S.users.length}</b><span>accessi registrati</span></div></div>`)}
+  ${asec("Vedi il sito come…", `<div class="seg" style="display:flex;gap:6px;flex-wrap:wrap">${[["student", "Studente"], ["rep", "Rappresentante"]].map(([k, l]) => `<button type="button" class="btn sm" data-action="viewas" data-v="${k}">${l}</button>`).join("")}</div>`, "Guarda il sito con gli occhi di uno studente o di un rappresentante. Per tornare admin usa il pulsante che compare in basso.")}
   ${asec("Chi è entrato", presence, "Confronto tra l'elenco della classe e i nomi scritti all'ingresso (l'ordine di nome e cognome non conta).")}
   ${asec("Accessi e permessi", people.length ? people.map(urow).join("") : '<p class="muted small">Nessun altro accesso.</p>', "Puoi dare o togliere i permessi, bloccare un rappresentante o rimuovere un accesso (dovrà rientrare con il codice).")}
   ${asec("Codici", `<button class="btn sm" data-action="newcode">${ic("plus", 15)} Nuovo codice</button>
@@ -1370,7 +1377,14 @@ function restoreDrafts() {
     });
   } catch {}
 }
-function render() { renderInner(); restoreDrafts(); }
+function viewAsBar() {
+  let el = document.getElementById("viewas");
+  const on = S.cid && S.role === "admin" && S.viewAs && hasAccess();
+  if (!on) { if (el) el.remove(); if (!(S.cid && S.role === "admin")) S.viewAs = ""; return; }
+  if (!el) { el = document.createElement("div"); el.id = "viewas"; document.body.appendChild(el); }
+  el.innerHTML = `<span>Vista ${S.viewAs === "rep" ? "rappresentante" : "studente"}</span><button type="button" data-action="viewas" data-v="admin">Torna admin</button>`;
+}
+function render() { renderInner(); viewAsBar(); restoreDrafts(); }
 function renderInner() {
   const main = $("#main");
   const active = document.activeElement;
@@ -1390,7 +1404,8 @@ function renderInner() {
   const err = S.error ? `<section class="card err"><b>${esc(S.error)}</b></section>` : "";
   if (!(S.loaded.events && S.loaded.subjects)) { main.innerHTML = err || '<p class="muted center">Caricamento…</p>'; return; }
   const vw = (REP_VIEWS.includes(S.view) && !isRep()) || (S.view === "admin" && !isAdmin()) ? "home" : S.view;
-  const cfgBanner = S.cfg.banner ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Avviso della classe</span><p>${esc(S.cfg.banner)}</p></div></section>` : "";
+  const lockBanner = S.cfg.readOnly && (S.role === "rep" || S.role === "admin") ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Modifiche bloccate</span><p>${S.role === "admin" ? "È attiva la “sola lettura”: i rappresentanti non possono modificare nulla." : "L'amministratore ha messo il calendario in sola lettura: per ora non puoi modificare."}</p>${S.role === "admin" ? `<button class="btn sm" data-action="unlock" style="margin-top:8px">Sblocca i rappresentanti</button>` : ""}</div></section>` : "";
+  const cfgBanner = lockBanner + (S.cfg.banner ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Avviso della classe</span><p>${esc(S.cfg.banner)}</p></div></section>` : "");
   main.innerHTML = err + cfgBanner + { home: viewHome, cal: viewCalendar, notices: viewNotices, account: viewAccount, class: viewClass, other: viewOther, admin: viewAdmin }[vw]();
   const pickList = $("#absbody .attlist"); if (pickList) pickList.scrollTop = pickTop;
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.pos, keep.pos); } catch {} } }
@@ -2138,6 +2153,7 @@ let dragId = null;
 const actions = {
   atab: (el) => { S.atab = el.dataset.v; render(); },
   hub: () => calCtl.close(),
+  unlock: () => updateDoc(doc(db, "config", "site"), { readOnly: false }).then(() => toast("Rappresentanti sbloccati")).catch(fail),
   addopen: () => openModal(`<div class="sheet-h"><h3>Aggiungi un calendario</h3><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
     <p class="muted small" style="margin-bottom:10px">Scrivi il codice che ti ha dato il rappresentante.</p>
     <div class="form">${S.name ? "" : '<label>Cognome e nome<input id="hubname" maxlength="60" autocomplete="name" placeholder="Es. Rossi Mario"></label>'}
@@ -2185,6 +2201,7 @@ const actions = {
     if (!(await ask(`Eliminare “${name}”?`, "Vengono cancellati eventi, comunicazioni, assenze, elenchi, codici e accessi di QUESTO calendario. Gli altri non vengono toccati. Non si può annullare.", "Elimina per sempre"))) return;
     try { await purgeCalendar(id); toast("Calendario eliminato"); } catch (err) { fail(err); }
   },
+  viewas: (el) => { const v = el.dataset.v; S.viewAs = v === "admin" ? "" : v; S.view = S.viewAs ? "home" : "admin"; render(); window.scrollTo(0, 0); },
   copytxt: async (el) => { try { await navigator.clipboard.writeText(el.dataset.v); toast("Copiato"); } catch { toast(el.dataset.v); } },
   stall: (el) => { const box = el.closest(".stpick"); $$(".pick:not([hidden]) input", box).forEach((x) => (x.checked = true)); pickChanged(box); },
   stnone: (el) => { const box = el.closest(".stpick"); $$(".pick:not([hidden]) input", box).forEach((x) => (x.checked = false)); pickChanged(box); },
@@ -2627,7 +2644,13 @@ function bind() {
     else if (f.id === "calform") {
       const fd = new FormData(f), name = String(fd.get("name") || "").trim(); if (!name) return;
       const btn = f.querySelector("[type=submit]"); btn.disabled = true;
-      createCalendar(name, fd.get("school") === "std" ? DEFAULT_SUBJECTS : fd.get("school") === "none" ? [] : schoolSubjects(+fd.get("school"))).then(({ id, sc, rc }) => {
+      const sch = fd.get("school");
+      (async () => {
+        if (sch !== "std" && sch !== "none" && SCHOOLS[+sch]?.name === "Liceo Europeo") {
+          try { const q = await getDocs(fbCollection(db, "subjects")); const l = q.docs.map((d) => d.data()).filter((x) => x.name).map((x) => [x.name, x.abbr || "", x.color || "#5b7fd6"]); if (l.length) return l; } catch {}
+        }
+        return sch === "std" ? DEFAULT_SUBJECTS : sch === "none" ? [] : schoolSubjects(+sch);
+      })().then((subs) => createCalendar(name, subs)).then(({ id, sc, rc }) => {
         openModal(`<div class="sheet-h"><h3>Calendario creato</h3><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
           <p style="margin-bottom:6px"><b>${esc(name)}</b> è pronto. Dai questi codici alla classe (nella schermata “Aggiungi un calendario”):</p>
           <span class="muted small">Studenti (solo consultazione)</span><code class="codebox">${esc(sc)}</code><button class="btn sm" data-action="copytxt" data-v="${esc(sc)}">Copia</button>
