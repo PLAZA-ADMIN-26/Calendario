@@ -278,6 +278,13 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 .dayh small{color:var(--muted);font-weight:500}
 .dayh.today{color:var(--accent)}
 .agenda-top{margin-bottom:6px}
+.vaopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.vaopt{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;border:1px solid var(--line,#ddd);background:var(--card,#fff);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .15s,box-shadow .15s,border-color .15s}
+.vaopt:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.12);border-color:var(--accent)}
+.vaopt:active{transform:scale(.98)}
+.vai{flex:none;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink)}
+.vat{flex:1;display:flex;flex-direction:column;gap:2px}.vat b{font-size:15px}.vat small{color:var(--muted,#777);font-size:12px}
+.vag{color:var(--muted,#777);display:grid}
 #viewas{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:24;display:flex;align-items:center;gap:6px;padding:3px 3px 3px 12px;border-radius:99px;background:var(--card,#fff);border:2px solid var(--accent);box-shadow:0 4px 16px rgba(0,0,0,.18);font-size:12px;white-space:nowrap}
 #viewas span{font-weight:600}
 #viewas button{border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;padding:6px 12px;border-radius:99px;cursor:pointer}
@@ -1233,7 +1240,7 @@ function viewAdmin() {
   ${asec("Panoramica", `<div class="stats" style="grid-template-columns:repeat(2,1fr)">
     <div class="stat"><b>${S.events.length}</b><span>eventi (${past} passati)</span></div><div class="stat"><b>${S.anns.length}</b><span>comunicazioni</span></div>
     <div class="stat"><b>${S.users.filter((u) => u.role !== "student").length}</b><span>con permessi di modifica</span></div><div class="stat"><b>${S.users.length}</b><span>accessi registrati</span></div></div>`)}
-  ${asec("Vedi il sito come…", `<div class="seg" style="display:flex;gap:6px;flex-wrap:wrap">${[["student", "Studente"], ["rep", "Rappresentante"]].map(([k, l]) => `<button type="button" class="btn sm" data-action="viewas" data-v="${k}">${l}</button>`).join("")}</div>`, "Guarda il sito con gli occhi di uno studente o di un rappresentante. Per tornare admin usa il pulsante che compare in basso.")}
+  ${asec("Vedi il sito come…", `<div class="vaopts">${[["student", "Studente", "Solo consultazione", "user"], ["rep", "Rappresentante", "Può modificare", "edit"]].map(([k, l, d, i]) => `<button type="button" class="vaopt" data-action="viewas" data-v="${k}"><span class="vai">${ic(i, 20)}</span><span class="vat"><b>${l}</b><small>${d}</small></span><span class="vag">${ic("right", 16)}</span></button>`).join("")}</div>`, "Guarda il sito con gli occhi di uno studente o di un rappresentante. Per tornare admin usa il pulsante che compare in basso.")}
   ${asec("Chi è entrato", presence, "Confronto tra l'elenco della classe e i nomi scritti all'ingresso (l'ordine di nome e cognome non conta).")}
   ${asec("Accessi e permessi", people.length ? people.map(urow).join("") : '<p class="muted small">Nessun altro accesso.</p>', "Puoi dare o togliere i permessi, bloccare un rappresentante o rimuovere un accesso (dovrà rientrare con il codice).")}
   ${asec("Codici", `<button class="btn sm" data-action="newcode">${ic("plus", 15)} Nuovo codice</button>
