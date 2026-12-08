@@ -310,6 +310,10 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 #bday.go .bd-cake{animation:bdpop .8s cubic-bezier(.2,1.4,.4,1)}
 html.no-anim #bday i,html.no-anim #bday.go .bd-cake{animation:none}
 @media (prefers-reduced-motion:reduce){#bday i,#bday.go .bd-cake{animation:none}}
+.logdiff{margin:6px 0 4px;display:grid;gap:4px}
+.ld{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;font-size:13px;background:var(--surface-2,rgba(120,120,140,.1));border-radius:8px;padding:6px 9px}
+.ld b{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);min-width:64px}
+.ld span{text-transform:none;letter-spacing:0}.ld .was{text-decoration:line-through;color:var(--muted);overflow-wrap:anywhere}.ld .now{font-weight:600;overflow-wrap:anywhere}.ld .arr{color:var(--accent)}.ld em{font-style:italic;opacity:.7}
 .fab{position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:25;width:56px;height:56px;border-radius:18px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .15s}
 .fab:hover{transform:scale(1.05)}
 @media(min-width:900px){.fab{bottom:28px;right:32px}}
@@ -744,20 +748,33 @@ function logText(l) {
     return { icon: "cal", text: `Spostato ${title}${d ? ` dal ${short(d.from)} al ${short(d.to)}` : ""}` };
   }
   if (l.action === "deleted") return { icon: "trash", text: `Eliminato ${title} (era previsto il ${short(l.date)})` };
-  const names = { title: "titolo", time: "orario", endTime: "orario", endDate: "durata", type: "tipologia", subject: "materia", content: "dettagli", links: "allegati" };
+  const names = { subjectId: "materia", title: "titolo", time: "orario", endTime: "orario", endDate: "durata", type: "tipologia", subject: "materia", content: "dettagli", links: "allegati" };
   const f = [...new Set(Object.keys(l.details || {}).map((k) => names[k]).filter(Boolean))];
   return { icon: "edit", text: `Modificato ${title}${f.length ? ` (${f.join(", ")})` : ""}` };
 }
-const undoKeys = (l) => Object.keys(l.details || {}).filter((k) => l.details[k] && l.details[k].from !== undefined);
+const UNDO_OK = ["date", "endDate", "time", "endTime", "title", "type", "subjectId"];
+const undoKeys = (l) => Object.keys(l.details || {}).filter((k) => UNDO_OK.includes(k) && l.details[k] && l.details[k].from !== undefined);
 const canUndo = (l) => {
   if (!isAdmin() || l.details?.import || l.details?.repeat) return false;
   if (l.action === "created") return S.events.some((e) => e.id === l.eventId);
   if (l.action === "deleted") return S.trash.some((t) => t.id === l.eventId);
   return undoKeys(l).length > 0 && S.events.some((e) => e.id === l.eventId);
 };
+function logDiff(l) {
+  const d = l.details; if (!d || !isAdmin() || d.import || d.repeat) return "";
+  const v = (x) => (x === "" || x == null ? "<em>vuoto</em>" : esc(String(x)));
+  const line = (lab, a, b) => `<div class="ld"><b>${lab}</b><span class="was">${a}</span><span class="arr">→</span><span class="now">${b}</span></div>`;
+  const rows = [];
+  const simple = [["title", "Titolo", (x) => v(x)], ["date", "Data", (x) => v(x && short(x))], ["endDate", "Fino al", (x) => v(x && short(x))], ["time", "Inizio", v], ["endTime", "Fine", v], ["type", "Tipologia", (x) => v(TYPES[x]?.label || x)], ["subjectId", "Materia", (x) => v(x ? subj(x).name : "")]];
+  for (const [k, lab, f] of simple) if (d[k] && d[k].from !== undefined) rows.push(line(lab, f(d[k].from), f(d[k].to)));
+  const tl = { description: "Descrizione", topics: "Argomenti", notes: "Note" };
+  for (const k in (d.txt || {})) rows.push(line(tl[k] || k, v(d.txt[k].from), v(d.txt[k].to)));
+  if (d.linksN) rows.push(line("Allegati", d.linksN.a, d.linksN.b));
+  return rows.length ? `<div class="logdiff">${rows.join("")}</div>` : "";
+}
 const logRow = (l, withUndo) => {
   const x = logText(l);
-  return `<div class="logrow">${ic(x.icon, 18)}<div style="flex:1"><p>${esc(x.text)}</p><small>${ago(ms(l.at))}${l.userName ? ` · ${esc(l.userName)}` : ""}</small></div>${withUndo && canUndo(l) ? `<button class="btn sm" data-action="undolog" data-id="${l.id}">Annulla</button>` : ""}</div>`;
+  return `<div class="logrow">${ic(x.icon, 18)}<div style="flex:1"><p>${esc(x.text)}</p>${logDiff(l)}<small>${ago(ms(l.at))}${l.userName ? ` · ${esc(l.userName)}` : ""}</small></div>${withUndo && canUndo(l) ? `<button class="btn sm" data-action="undolog" data-id="${l.id}">Annulla</button>` : ""}</div>`;
 };
 
 /* ================= viste ================= */
@@ -1717,9 +1734,11 @@ function listen() {
 function diffEvents(o, n) {
   const d = {};
   for (const k of ["date", "endDate", "time", "endTime", "title", "type"]) if ((o[k] || "") !== (n[k] || "")) d[k] = { from: o[k] || "", to: n[k] || "" };
-  if ((o.subjectId || "") !== (n.subjectId || "")) d.subject = true;
-  if ((o.description || "") !== n.description || (o.topics || "") !== n.topics || (o.notes || "") !== n.notes) d.content = true;
-  if (JSON.stringify(o.links || []) !== JSON.stringify(n.links || [])) d.links = true;
+  if ((o.subjectId || "") !== (n.subjectId || "")) d.subjectId = { from: o.subjectId || "", to: n.subjectId || "" };
+  const txt = {}, cut = (v) => String(v || "").slice(0, 400);
+  for (const k of ["description", "topics", "notes"]) if ((o[k] || "") !== (n[k] || "")) txt[k] = { from: cut(o[k]), to: cut(n[k]) };
+  if (Object.keys(txt).length) { d.content = true; d.txt = txt; }
+  if (JSON.stringify(o.links || []) !== JSON.stringify(n.links || [])) { d.links = true; d.linksN = { a: (o.links || []).length, b: (n.links || []).length }; }
   return d;
 }
 async function saveEvent(id, data) {
