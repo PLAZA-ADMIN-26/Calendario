@@ -289,6 +289,27 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 #viewas span{font-weight:600}
 #viewas button{border:0;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;padding:6px 12px;border-radius:99px;cursor:pointer}
 @media(min-width:900px){#viewas{bottom:16px;left:auto;right:100px;transform:none}}
+
+/* ---- Compleanno ---- */
+#bday{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:24px;text-align:center;color:#fff;background:radial-gradient(circle at 30% 20%,#ff8fb1,#7c5cff 55%,#3447b0);overflow:hidden}
+#bday .bd-in{position:relative;z-index:2;max-width:480px}
+#bday h2{font-size:clamp(30px,8vw,52px);line-height:1.08;letter-spacing:-.02em;margin:10px 0 12px}
+#bday p{font-size:17px;opacity:.95;margin-bottom:22px}
+#bday .bd-cake{font-size:84px;line-height:1;display:inline-block}
+#bday .btn{background:#fff;color:#3447b0;border-color:transparent;font-weight:700;padding:13px 24px;font-size:16px}
+#bday .bd-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#bday .bd-x{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.6)}
+#bday.lightbg{color:#1f2a44}#bday.lightbg .btn{color:#1f2a44}#bday.lightbg .bd-x{color:#1f2a44;border-color:rgba(31,42,68,.5)}
+#bday i.em{background:none!important;width:auto;height:auto;font-style:normal;line-height:1}
+#bday i.cf{position:absolute;top:-24px;width:10px;height:16px;border-radius:2px;opacity:.95;animation:cf var(--d) linear var(--dl) infinite;will-change:transform}
+#bday i.bl{position:absolute;bottom:-90px;width:46px;height:58px;border-radius:50% 50% 48% 48%;animation:bl var(--d) ease-in var(--dl) infinite;will-change:transform}
+#bday i.bl:after{content:"";position:absolute;left:50%;top:100%;width:1px;height:34px;background:rgba(255,255,255,.7)}
+@keyframes cf{to{transform:translate3d(var(--x),110vh,0) rotate(var(--r))}}
+@keyframes bl{to{transform:translate3d(var(--x),-120vh,0)}}
+@keyframes bdpop{0%{transform:scale(.4) rotate(-12deg)}60%{transform:scale(1.15) rotate(6deg)}100%{transform:scale(1) rotate(0)}}
+#bday.go .bd-cake{animation:bdpop .8s cubic-bezier(.2,1.4,.4,1)}
+html.no-anim #bday i,html.no-anim #bday.go .bd-cake{animation:none}
+@media (prefers-reduced-motion:reduce){#bday i,#bday.go .bd-cake{animation:none}}
 .fab{position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:25;width:56px;height:56px;border-radius:18px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .15s}
 .fab:hover{transform:scale(1.05)}
 @media(min-width:900px){.fab{bottom:28px;right:32px}}
@@ -1290,6 +1311,8 @@ function viewAccount() {
     <div class="seg">${[["light", "Chiaro"], ["dark", "Scuro"], ["auto", "Automatico"]].map(([k, l]) => `<button class="${mode === k ? "on" : ""}" data-action="settheme" data-v="${k}">${l}</button>`).join("")}</div>
     <p class="muted small" style="margin:12px 0 6px">Animazioni delle decorazioni</p>
     <div class="seg">${[["on", "Attive"], ["off", "Disattivate"]].map(([k, l]) => `<button class="${(localStorage.getItem("anim") === "off" ? "off" : "on") === k ? "on" : ""}" data-action="setanim" data-v="${k}">${l}</button>`).join("")}</div>
+    <p class="muted small" style="margin:12px 0 6px">Animazioni delle feste (Natale, Pasqua, Capodanno…)</p>
+    <div class="seg">${[["on", "Attive"], ["off", "Disattivate"]].map(([k, l]) => `<button class="${(localStorage.getItem("feste") === "off" ? "off" : "on") === k ? "on" : ""}" data-action="setfeste" data-v="${k}">${l}</button>`).join("")}</div>
     <div class="list-actions">
       ${notifOk ? `<button class="btn" data-action="notif" ${Notification.permission === "granted" ? "disabled" : ""}>${ic("bell", 16)} ${Notification.permission === "granted" ? "Avvisi del browser attivi" : "Attiva avvisi del browser"}</button>` : ""}
       <button class="btn" data-action="share">${ic("share", 16)} Condividi il link</button>
@@ -1326,6 +1349,102 @@ function hubItems() {
   else S.mems.forEach((m) => out.push({ id: m.id, name: S.calDocs[m.id]?.name || m.calName || "Calendario", role: m.blocked ? "blocked" : m.role, member: true }));
   return out;
 }
+
+// ---- Feste e compleanno: animazione + jingle (melodie tradizionali o semplici, sintetizzate nel browser) ----
+const FEST = {
+  compleanno: { e: "🎂", t: "Buon compleanno!", s: "Tanti auguri da tutta la classe!", bg: "radial-gradient(circle at 30% 20%,#ff8fb1,#7c5cff 55%,#3447b0)", fx: "conf", beat: .5,
+    tune: [[392,.75],[392,.25],[440,1],[392,1],[523,1],[494,2],[392,.75],[392,.25],[440,1],[392,1],[587,1],[523,2],[392,.75],[392,.25],[784,1],[659,1],[523,1],[494,1],[440,1],[698,.75],[698,.25],[659,1],[523,1],[587,1],[523,2]] },
+  natale: { e: "🎄", t: "Buon Natale!", s: "Tanti auguri di buone feste dalla classe!", bg: "linear-gradient(160deg,#127a4b,#0b4a31 55%,#9b1c2b)", fx: "❄,❄,✨,⭐", beat: .3, snow: 1,
+    tune: [[330,1],[330,1],[330,2],[330,1],[330,1],[330,2],[330,1],[392,1],[262,1.5],[294,.5],[330,4],[349,1],[349,1],[349,1.5],[349,.5],[349,1],[330,1],[330,1],[330,.5],[330,.5],[294,1],[294,1],[330,1],[294,2],[392,2]] },
+  capodanno: { e: "🎆", t: "Felice anno nuovo!", s: "Che sia un anno bellissimo per tutta la classe!", bg: "linear-gradient(160deg,#10163a,#2b2e7a 60%,#6a3fb0)", fx: "conf-gold", beat: .22,
+    tune: [[523,1],[659,1],[784,1],[1047,2],[784,1],[1047,3],[880,1],[988,1],[1175,1],[1319,3]] },
+  befana: { e: "🧹", t: "Buona Befana!", s: "Calze piene di dolci per tutta la classe!", bg: "linear-gradient(160deg,#6a4c93,#2f2a5c 60%,#c9722a)", fx: "🍬,🧦,⭐,🍬", beat: .28,
+    tune: [[392,1],[440,1],[392,1],[330,1],[392,1],[440,1],[392,2],[330,1],[392,1],[523,3]] },
+  sanvalentino: { e: "💘", t: "Buon San Valentino!", s: "Un abbraccio da tutta la classe!", bg: "linear-gradient(160deg,#ff6b8b,#c2185b 60%,#6a1b9a)", fx: "❤,💗,💖,💕", beat: .3,
+    tune: [[523,1],[659,1],[784,2],[698,1],[659,1],[587,2],[659,1],[784,1],[1047,3]] },
+  carnevale: { e: "🎭", t: "Buon Carnevale!", s: "Evviva le maschere e i coriandoli!", bg: "linear-gradient(160deg,#ff9f1c,#e83f6f 55%,#4361ee)", fx: "conf", beat: .2,
+    tune: [[523,.5],[659,.5],[784,.5],[659,.5],[523,.5],[659,.5],[784,.5],[1047,1],[784,.5],[1047,.5],[1319,2]] },
+  pasqua: { e: "🐣", t: "Buona Pasqua!", s: "Tanti auguri di una serena Pasqua!", bg: "linear-gradient(160deg,#9be7c4,#7ab8f5 55%,#f7b6e0)", fx: "🥚,🌷,🐣,🌼", beat: .35, dark: 1,
+    tune: [[784,1],[659,1],[784,1],[1047,2],[880,1],[784,1],[659,1],[784,3]] },
+  pesce: { e: "🐟", ie: "📢", it: "Verifica a sorpresa di TUTTE le materie! Oggi, alla prima ora.", ip: "Comunicazione dei rappresentanti", ib: "Ok…", t: "Pesce d'aprile!", s: "Era solo uno scherzo: nessuna verifica a sorpresa. 🐟", bg: "linear-gradient(160deg,#38bdf8,#2563eb 60%,#1e3a8a)", fx: "🐟,🐠,🐡,🫧", beat: .22,
+    tune: [[523,.5],[659,.5],[523,.5],[392,.5],[523,.5],[659,.5],[784,1.5],[659,.5],[784,.5],[1047,2]] },
+  halloween: { e: "🎃", t: "Buon Halloween!", s: "Dolcetto o scherzetto, classe?", bg: "radial-gradient(circle at 50% 20%,#ff7a1a,#5a1a7a 60%,#14061f)", fx: "🦇,🎃,👻,🕸", beat: .3,
+    tune: [[330,1],[311,1],[330,1],[247,2],[330,1],[311,1],[330,1],[247,2],[392,1],[370,1],[330,1],[294,3]] }
+};
+const FEST_NAMES = [["compleanno", "Compleanno"], ["natale", "Natale"], ["capodanno", "Capodanno"], ["befana", "Epifania"], ["sanvalentino", "San Valentino"], ["carnevale", "Carnevale"], ["pasqua", "Pasqua"], ["halloween", "Halloween"], ["pesce", "Pesce d'aprile"]];
+function easterOf(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mo - 1, da);
+}
+function festToday() {
+  const d = new Date(), md = String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const fixed = { "12-24": "natale", "12-25": "natale", "12-31": "capodanno", "01-01": "capodanno", "01-06": "befana", "02-14": "sanvalentino", "10-31": "halloween" };
+  if (fixed[md]) return fixed[md];
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), t = day(d), E = easterOf(d.getFullYear());
+  if (t === day(E) || t === day(E) + 864e5) return "pasqua";
+  if (t === day(E) - 47 * 864e5) return "carnevale";
+  return "";
+}
+let bdayCtx = null;
+function playTune(tune, beat) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    bdayCtx = bdayCtx || new AC(); bdayCtx.resume?.();
+    let t = bdayCtx.currentTime + 0.1;
+    tune.forEach(([f, b]) => {
+      const o = bdayCtx.createOscillator(), g = bdayCtx.createGain(), d = b * beat;
+      o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(bdayCtx.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.28, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d * 0.95);
+      o.start(t); o.stop(t + d); t += d;
+    });
+  } catch {}
+}
+const bdayToday = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+function showCelebration(key, force) {
+  const F = FEST[key]; if (!F || document.getElementById("bday")) return;
+  const el = document.createElement("div"); el.id = "bday"; el.className = F.dark ? "lightbg" : ""; el.style.background = F.bg; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", F.t);
+  const nm = (S.hubCfg.bname || "").trim(), bd = key === "compleanno";
+  el.innerHTML = `<div class="bd-in"><span class="bd-cake" aria-hidden="true">${F.ie || F.e}</span><h2>${bd ? (nm ? `Oggi è il compleanno di ${esc(nm)}!` : "Oggi è un giorno speciale!") : esc(F.it || F.t)}</h2><p>${bd ? "Tocca per far partire la festa." : F.ip || "Tocca per aprire la sorpresa."}</p><div class="bd-row"><button type="button" class="btn" id="bdgo">${bd ? "Tanti auguri! 🎉" : F.ib || "Apri 🎁"}</button><button type="button" class="btn bd-x" id="bdx">Chiudi</button></div></div>`;
+  document.body.append(el);
+  const mark = () => { if (force) return; try { localStorage.setItem(bd ? "bday-" + new Date().getFullYear() : "fest-" + key + "-" + new Date().getFullYear(), "1"); } catch {} };
+  const close = () => { mark(); try { bdayCtx?.close(); bdayCtx = null; } catch {} el.remove(); };
+  el.querySelector("#bdx").onclick = close;
+  el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  el.querySelector("#bdgo").onclick = (e) => {
+    el.classList.add("go"); playTune(F.tune, F.beat); el.querySelector(".bd-cake").textContent = F.e;
+    el.querySelector("h2").textContent = bd ? (nm ? `Buon compleanno, ${nm}!` : "Buon compleanno!") : F.t;
+    el.querySelector("p").textContent = F.s;
+    e.currentTarget.remove();
+    const cols = key === "capodanno" ? ["#ffd166", "#fff", "#ffe29a", "#f4a261"] : ["#ffd166", "#ff6b8b", "#6ee7b7", "#7dd3fc", "#fff", "#c4b5fd"], r = (a, b) => a + Math.random() * (b - a);
+    const em = F.fx.includes(",") ? F.fx.split(",") : null;
+    let h = "";
+    for (let i = 0; i < 56; i++) {
+      const base = `left:${r(0, 100).toFixed(1)}%;--d:${r(3.2, 6.5).toFixed(2)}s;--dl:${r(0, 3).toFixed(2)}s;--x:${r(-60, 60).toFixed(0)}px;--r:${r(F.snow ? 60 : 300, F.snow ? 240 : 900).toFixed(0)}deg`;
+      h += em ? `<i class="cf em" style="${base};font-size:${r(14, 30).toFixed(0)}px">${em[i % em.length]}</i>` : `<i class="cf" style="${base};background:${cols[i % cols.length]}"></i>`;
+    }
+    if (bd) for (let i = 0; i < 9; i++) h += `<i class="bl" style="left:${r(4, 92).toFixed(1)}%;background:${cols[i % 4]};--d:${r(5, 8).toFixed(2)}s;--dl:${r(0, 3).toFixed(2)}s;--x:${r(-40, 40).toFixed(0)}px"></i>`;
+    el.insertAdjacentHTML("beforeend", h);
+    el.querySelector("#bdx").focus();
+  };
+  el.querySelector("#bdgo").focus();
+}
+function maybePrank() {
+  if (!S.user || !S.cid || !hasAccess() || document.getElementById("bday") || bdayToday() !== "04-01") return;
+  try { if (localStorage.getItem("feste") === "off" || localStorage.getItem("fest-pesce-" + new Date().getFullYear())) return; } catch { return; }
+  showCelebration("pesce", false);
+}
+const showBirthday = (force) => showCelebration("compleanno", force);
+function maybeBirthday() {
+  if (!S.user) return;
+  const b = S.hubCfg.bday;
+  if (/^\d\d-\d\d$/.test(b || "") && b === bdayToday()) {
+    try { if (!localStorage.getItem("bday-" + new Date().getFullYear())) { showCelebration("compleanno", false); return; } } catch { return; }
+  }
+  const k = festToday(); if (!k) return;
+  try { if (localStorage.getItem("feste") === "off" || localStorage.getItem("fest-" + k + "-" + new Date().getFullYear())) return; } catch { return; }
+  showCelebration(k, false);
+}
 function viewHub() {
   const adm = S.pRole === "admin" && S.hasProfile, items = hubItems();
   const card = (c) => `<div class="calwrap"><button class="calcard" data-action="opencal" data-id="${esc(c.id)}"${c.role === "blocked" ? " disabled" : ""}><span class="logo">${ic("cal", 20)}</span><span class="grow"><b>${esc(c.name)}</b><small>${ROLE_LBL[c.role] || "Studente"}${c.main ? " · Calendario Principale" : ""}</small></span>${ic("right", 18)}</button>
@@ -1339,7 +1458,10 @@ function viewHub() {
     ${adm ? asec("Personalizza questa pagina", `<form id="hubform" class="form"><label>Messaggio (vuoto = frase predefinita)<input name="msg" maxlength="140" value="${esc(S.hubCfg.msg || "")}" placeholder="Es. Buon rientro a tutti!"></label>
       <label>Decorazione<select name="deco">${DECO.map(([k, l]) => `<option value="${k}" ${decoOf(S.hubCfg.deco, "bolle") === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>Colore<select name="color">${PALETTE_SITE.map(([v, l]) => `<option value="${v}" ${(S.hubCfg.color || "") === v ? "selected" : ""}>${v ? l : "Come il colore del sito"}</option>`).join("")}</select></label>
-      <div class="sheet-f" style="margin-top:0"><button class="btn primary" type="submit">Salva</button></div></form>`, "Vale per tutti: è la pagina che vedono studenti e rappresentanti prima di aprire un calendario.") : ""}
+      <label>Compleanno (giorno e mese)<input type="date" name="bday" value="${/^\d\d-\d\d$/.test(S.hubCfg.bday || "") ? "2000-" + S.hubCfg.bday : ""}"></label>
+      <label>Anteprima animazione<select name="ptheme">${FEST_NAMES.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
+      <label>Nome del festeggiato<input name="bname" maxlength="40" value="${esc(S.hubCfg.bname || "")}" placeholder="Es. Mario"></label>
+      <div class="sheet-f" style="margin-top:0"><button class="btn" type="button" data-action="bdaytest">Prova</button><button class="btn primary" type="submit">Salva</button></div></form>`, "Vale per tutti: è la pagina che vedono studenti e rappresentanti prima di aprire un calendario. Nel giorno del compleanno, chi entra vede l'animazione con gli auguri (una volta al giorno su ogni telefono). Per spegnerla, svuota la data. Natale, Capodanno, Epifania, San Valentino, Carnevale, Pasqua e Halloween partono da soli (il 1° aprile c\'è uno scherzo dentro al calendario); con Prova vedi l\'anteprima.") : ""}
     ${items.length ? items.map(card).join("") : '<section class="card"><p class="muted">Non hai ancora nessun calendario: aggiungine uno con il suo codice.</p></section>'}
     ${adm ? `<section class="card"><h3 style="margin-bottom:6px">Nuovo calendario</h3><p class="muted small" style="margin-bottom:10px">Crea un calendario separato (per un'altra classe): ha dati, materie e codici tutti suoi. Quelli già esistenti non vengono toccati.</p><button class="btn primary" data-action="newcal">${ic("plus", 16)} Crea calendario</button></section>` : ""}
     <p style="text-align:center"><button class="btn sm" data-action="logout">Esci</button></p>`;
@@ -1391,7 +1513,7 @@ function viewAsBar() {
   if (!el) { el = document.createElement("div"); el.id = "viewas"; document.body.appendChild(el); }
   el.innerHTML = `<span>Vista ${S.viewAs === "rep" ? "rappresentante" : "studente"}</span><button type="button" data-action="viewas" data-v="admin">Torna admin</button>`;
 }
-function render() { renderInner(); viewAsBar(); restoreDrafts(); }
+function render() { renderInner(); viewAsBar(); restoreDrafts(); maybePrank(); }
 function renderInner() {
   const main = $("#main");
   const active = document.activeElement;
@@ -1561,7 +1683,7 @@ function listen() {
     detach(); S.cid = null; S.pRole = "student"; S.mems = []; S.memsReady = !user; S.pendingOpen = null; watchCals();
     if (!user) { S.role = "student"; S.name = ""; S.hasProfile = false; render(); return; }
     S.name = user.displayName || (user.email ? user.email.split("@")[0] : "");
-    hubSub = onSnapshot(fbDoc(db, "hubConfig", "site"), (d) => { S.hubCfg = d.exists() ? d.data() : {}; render(); }, () => {});
+    hubSub = onSnapshot(fbDoc(db, "hubConfig", "site"), (d) => { S.hubCfg = d.exists() ? d.data() : {}; render(); maybeBirthday(); }, () => {});
     unsubMems = onSnapshot(fbCollection(db, "users", user.uid, "memberships"), (q) => {
       S.mems = mapDocs(q); S.memsReady = true;
       if (!S.name && S.mems[0]?.displayName) S.name = S.mems[0].displayName;
@@ -2246,6 +2368,7 @@ const actions = {
   clearq: () => { S.filters.q = ""; const q = $("#q"); if (q) { q.value = ""; q.focus(); } $("#qclear")?.setAttribute("hidden", ""); renderCalBody(); },
   search: () => { S.view = "cal"; go("cal"); setTimeout(() => $("#q")?.focus(), 60); },
   toggletheme: () => { localStorage.setItem("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark"); applyTheme(); render(); },
+  setfeste: (el) => { try { localStorage.setItem("feste", el.dataset.v); } catch {} render(); },
   setanim: (el) => { try { localStorage.setItem("anim", el.dataset.v); } catch {} applyAnim(); render(); },
   settheme: (el) => { localStorage.setItem("theme", el.dataset.v); applyTheme(); render(); },
   new: (el) => eventForm(null, el.dataset.date),
@@ -2324,6 +2447,7 @@ const actions = {
     try { await claimCode(code); toast("Codice accettato"); } catch (err) { toast(`Codice non valido o regole non aggiornate. Dettaglio: ${err?.code || err?.message || err}`); }
   },
   newann: () => annForm(),
+  bdaytest: () => { const f = document.getElementById("hubform"); if (f) S.hubCfg = { ...S.hubCfg, bname: new FormData(f).get("bname") || S.hubCfg.bname }; showCelebration((f && new FormData(f).get("ptheme")) || "compleanno", true); },
   gateenter: async (el) => {
     const name = ($("#gname")?.value || "").trim().slice(0, 60), code = ($("#gcode")?.value || "").trim();
     if (!name || !code) { toast("Scrivi il tuo nome e il codice."); return; }
@@ -2577,8 +2701,8 @@ async function personPdf(q, list, from, to) {
   pd.save(`impegni-${pdfTxt(q).replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase()}.pdf`);
 }
 function shareCards() {
-  if (isAdmin() || !S.shares.length) return "";
-  return S.shares.slice().sort((a, b) => tms(b.createdAt) - tms(a.createdAt)).map((sh) => {
+  if (isAdmin() || !S.shares.some((sh) => (sh.to || []).includes(S.user?.uid))) return "";
+  return S.shares.filter((sh) => (sh.to || []).includes(S.user?.uid)).sort((a, b) => tms(b.createdAt) - tms(a.createdAt)).map((sh) => {
     const list = personList(sh.q, sh.subjectId, sh.from, sh.until), open = S.openShare === sh.id, shown = open ? list : list.slice(0, 4);
     return `<section class="card sharecard"><span class="eyebrow">Per te</span><h3 style="margin:2px 0 6px">${esc(sh.title)}</h3>${sh.from && sh.until ? `<p class="muted small" style="margin:0 0 8px">Dal ${short(sh.from)} al ${short(sh.until)}</p>` : ""}
       ${sh.note ? `<p style="margin:0 0 10px">${esc(sh.note)}</p>` : ""}
@@ -2646,7 +2770,7 @@ function bind() {
     }
     else if (f.id === "hubform") {
       const fd = new FormData(f);
-      setDoc(fbDoc(db, "hubConfig", "site"), { msg: String(fd.get("msg") || "").trim(), color: String(fd.get("color") || ""), deco: String(fd.get("deco") || "bolle") }).then(() => toast("Salvato")).catch(fail);
+      setDoc(fbDoc(db, "hubConfig", "site"), { msg: String(fd.get("msg") || "").trim(), color: String(fd.get("color") || ""), deco: String(fd.get("deco") || "bolle"), bday: String(fd.get("bday") || "").slice(5), bname: String(fd.get("bname") || "").trim().slice(0, 40) }).then(() => toast("Salvato")).catch(fail);
     }
     else if (f.id === "calform") {
       const fd = new FormData(f), name = String(fd.get("name") || "").trim(); if (!name) return;
