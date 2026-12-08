@@ -480,8 +480,8 @@ if (configured) {
    da sole le raccolte "del calendario" in base al calendario aperto (S.cid). */
 const SCOPED = new Set(["subjects", "events", "eventStudents", "config", "announcements", "classinfo", "changelog", "shares", "trash", "absences"]);
 const calBase = () => (S.cid && S.cid !== "main" ? ["calendars", S.cid] : []);
-function collection(d, name, ...rest) { return d === db && SCOPED.has(name) ? fbCollection(db, ...calBase(), name, ...rest) : fbCollection(d, name, ...rest); }
-function doc(d, name, ...rest) { return d === db && SCOPED.has(name) ? fbDoc(db, ...calBase(), name, ...rest) : fbDoc(d, name, ...rest); }
+function collection(d, ...a) { return d === db && SCOPED.has(a[0]) ? fbCollection(db, ...calBase(), ...a) : fbCollection(d, ...a); }
+function doc(d, ...a) { return d === db && SCOPED.has(a[0]) ? fbDoc(db, ...calBase(), ...a) : fbDoc(d, ...a); }
 
 /* ================= utilita' ================= */
 const $ = (s, r = document) => r.querySelector(s);
