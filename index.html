@@ -748,7 +748,7 @@ function logText(l) {
     return { icon: "cal", text: `Spostato ${title}${d ? ` dal ${short(d.from)} al ${short(d.to)}` : ""}` };
   }
   if (l.action === "deleted") return { icon: "trash", text: `Eliminato ${title} (era previsto il ${short(l.date)})` };
-  const names = { subjectId: "materia", title: "titolo", time: "orario", endTime: "orario", endDate: "durata", type: "tipologia", subject: "materia", content: "dettagli", links: "allegati" };
+  const names = { people: "persone", subjectId: "materia", title: "titolo", time: "orario", endTime: "orario", endDate: "durata", type: "tipologia", subject: "materia", content: "dettagli", links: "allegati" };
   const f = [...new Set(Object.keys(l.details || {}).map((k) => names[k]).filter(Boolean))];
   return { icon: "edit", text: `Modificato ${title}${f.length ? ` (${f.join(", ")})` : ""}` };
 }
@@ -770,6 +770,10 @@ function logDiff(l) {
   const tl = { description: "Descrizione", topics: "Argomenti", notes: "Note" };
   for (const k in (d.txt || {})) rows.push(line(tl[k] || k, v(d.txt[k].from), v(d.txt[k].to)));
   if (d.linksN) rows.push(line("Allegati", d.linksN.a, d.linksN.b));
+  if (d.people) {
+    const pl = (arr, sign, cls) => arr && arr.length ? `<div class="ld"><b>${sign === "+" ? "Aggiunti" : "Tolti"}</b><span class="${cls}">${arr.map((n) => esc(n)).join(", ")}</span></div>` : "";
+    rows.push(pl(d.people.added, "+", "now"), pl(d.people.removed, "-", "was"));
+  }
   return rows.length ? `<div class="logdiff">${rows.join("")}</div>` : "";
 }
 const logRow = (l, withUndo) => {
@@ -1045,7 +1049,12 @@ function saveEventStudents(ids, names) {
   const todo = ids.filter((id) => names.join("\n") !== studsOf(id).join("\n") || (names.length && label !== S.evLab[id]));
   if (!todo.length) return;
   const b = writeBatch(db);
-  todo.forEach((id) => names.length ? b.set(doc(db, "eventStudents", id), { names, label, updatedBy: S.user.uid, updatedAt: serverTimestamp() }) : b.delete(doc(db, "eventStudents", id)));
+  todo.forEach((id) => {
+    names.length ? b.set(doc(db, "eventStudents", id), { names, label, updatedBy: S.user.uid, updatedAt: serverTimestamp() }) : b.delete(doc(db, "eventStudents", id));
+    const ev = S.events.find((x) => x.id === id), before = studsOf(id);
+    const added = names.filter((n) => !before.includes(n)), removed = before.filter((n) => !names.includes(n));
+    if (ev && (added.length || removed.length) && todo.length <= 30) b.set(doc(collection(db, "changelog")), { byAdmin: isAdmin(), eventId: id, title: ev.title, type: ev.type, subjectId: ev.subjectId || "", date: ev.date, action: "updated", details: { people: { added: added.slice(0, 60), removed: removed.slice(0, 60) } }, userId: S.user.uid, userName: S.name, at: serverTimestamp() });
+  });
   b.commit().catch(fail);
 }
 // Da chiamare solo quando gli eventi vengono cancellati in modo definitivo.
