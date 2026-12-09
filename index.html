@@ -310,10 +310,11 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 #bday.go .bd-cake{animation:bdpop .8s cubic-bezier(.2,1.4,.4,1)}
 html.no-anim #bday i,html.no-anim #bday.go .bd-cake{animation:none}
 @media (prefers-reduced-motion:reduce){#bday i,#bday.go .bd-cake{animation:none}}
+.logmeta{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 2px}.logmeta span{font-size:12px;background:var(--surface-2,rgba(120,120,140,.12));border-radius:99px;padding:2px 9px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}.logmeta i{width:8px;height:8px;border-radius:50%;display:inline-block}.logmeta .lm-s{color:var(--text);font-weight:600}
 .logdiff{margin:6px 0 4px;display:grid;gap:4px}
-.ld{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;font-size:13px;background:var(--surface-2,rgba(120,120,140,.1));border-radius:8px;padding:6px 9px}
-.ld b{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);min-width:64px}
-.ld span{text-transform:none;letter-spacing:0}.ld .was{text-decoration:line-through;color:var(--muted);overflow-wrap:anywhere}.ld .now{font-weight:600;overflow-wrap:anywhere}.ld .arr{color:var(--accent)}.ld em{font-style:italic;opacity:.7}
+.lgd{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;font-size:13px;background:var(--surface-2,rgba(120,120,140,.1));border-radius:8px;padding:6px 9px}
+.lgd b{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);min-width:64px}
+.lgd span{text-transform:none;letter-spacing:0}.lgd .was{text-decoration:line-through;color:var(--muted);overflow-wrap:anywhere}.lgd .now{font-weight:600;overflow-wrap:anywhere}.lgd .arr{color:var(--accent)}.lgd em{font-style:italic;opacity:.7}
 .fab{position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:25;width:56px;height:56px;border-radius:18px;border:0;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .15s}
 .fab:hover{transform:scale(1.05)}
 @media(min-width:900px){.fab{bottom:28px;right:32px}}
@@ -763,7 +764,7 @@ const canUndo = (l) => {
 function logDiff(l) {
   const d = l.details; if (!d || !isAdmin() || d.import || d.repeat) return "";
   const v = (x) => (x === "" || x == null ? "<em>vuoto</em>" : esc(String(x)));
-  const line = (lab, a, b) => `<div class="ld"><b>${lab}</b><span class="was">${a}</span><span class="arr">→</span><span class="now">${b}</span></div>`;
+  const line = (lab, a, b) => `<div class="lgd"><b>${lab}</b><span class="was">${a}</span><span class="arr">→</span><span class="now">${b}</span></div>`;
   const rows = [];
   const simple = [["title", "Titolo", (x) => v(x)], ["date", "Data", (x) => v(x && short(x))], ["endDate", "Fino al", (x) => v(x && short(x))], ["time", "Inizio", v], ["endTime", "Fine", v], ["type", "Tipologia", (x) => v(TYPES[x]?.label || x)], ["subjectId", "Materia", (x) => v(x ? subj(x).name : "")]];
   for (const [k, lab, f] of simple) if (d[k] && d[k].from !== undefined) rows.push(line(lab, f(d[k].from), f(d[k].to)));
@@ -771,14 +772,21 @@ function logDiff(l) {
   for (const k in (d.txt || {})) rows.push(line(tl[k] || k, v(d.txt[k].from), v(d.txt[k].to)));
   if (d.linksN) rows.push(line("Allegati", d.linksN.a, d.linksN.b));
   if (d.people) {
-    const pl = (arr, sign, cls) => arr && arr.length ? `<div class="ld"><b>${sign === "+" ? "Aggiunti" : "Tolti"}</b><span class="${cls}">${arr.map((n) => esc(n)).join(", ")}</span></div>` : "";
+    const pl = (arr, sign, cls) => arr && arr.length ? `<div class="lgd"><b>${sign === "+" ? "Aggiunti" : "Tolti"}</b><span class="${cls}">${arr.map((n) => esc(n)).join(", ")}</span></div>` : "";
     rows.push(pl(d.people.added, "+", "now"), pl(d.people.removed, "-", "was"));
   }
   return rows.length ? `<div class="logdiff">${rows.join("")}</div>` : "";
 }
+function logMeta(l) {
+  if (l.details?.import || l.details?.repeat) return "";
+  const sj = l.subjectId ? subj(l.subjectId) : null, t = TYPES[l.type]?.label;
+  const parts = [t, l.date ? short(l.date) : ""].filter(Boolean).map((x) => `<span>${esc(x)}</span>`);
+  if (sj && sj.name) parts.unshift(`<span class="lm-s"><i style="background:${esc(sj.color || "#999")}"></i>${esc(sj.name)}</span>`);
+  return parts.length ? `<div class="logmeta">${parts.join("")}</div>` : "";
+}
 const logRow = (l, withUndo) => {
   const x = logText(l);
-  return `<div class="logrow">${ic(x.icon, 18)}<div style="flex:1"><p>${esc(x.text)}</p>${logDiff(l)}<small>${ago(ms(l.at))}${l.userName ? ` · ${esc(l.userName)}` : ""}</small></div>${withUndo && canUndo(l) ? `<button class="btn sm" data-action="undolog" data-id="${l.id}">Annulla</button>` : ""}</div>`;
+  return `<div class="logrow">${ic(x.icon, 18)}<div style="flex:1"><p>${esc(x.text)}</p>${logMeta(l)}${logDiff(l)}<small>${ago(ms(l.at))}${l.userName ? ` · ${esc(l.userName)}` : ""}</small></div>${withUndo && canUndo(l) ? `<button class="btn sm" data-action="undolog" data-id="${l.id}">Annulla</button>` : ""}</div>`;
 };
 
 /* ================= viste ================= */
