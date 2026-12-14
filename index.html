@@ -310,6 +310,24 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 #bday.go .bd-cake{animation:bdpop .8s cubic-bezier(.2,1.4,.4,1)}
 html.no-anim #bday i,html.no-anim #bday.go .bd-cake{animation:none}
 @media (prefers-reduced-motion:reduce){#bday i,#bday.go .bd-cake{animation:none}}
+.or-grid{display:grid;grid-template-columns:44px repeat(var(--n),minmax(0,1fr));gap:4px}
+.or-c{min-height:46px;border-radius:10px;background:var(--surface-2,rgba(120,120,140,.1));display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(9px,2.45vw,12.5px);font-weight:600;letter-spacing:-.02em;padding:4px 1px;overflow:hidden;overflow-wrap:break-word}
+.or-c.long{font-size:clamp(8.5px,2.3vw,11px)}
+.or-brk{display:flex;align-items:center;justify-content:center;font-style:italic;color:var(--muted);font-size:12px;border-radius:10px;border:1px dashed var(--border);min-height:28px}
+.or-title{font-size:13px;color:var(--muted);margin:0 0 12px;font-weight:600}
+.or-c.empty{color:var(--muted);font-weight:400;opacity:.6}
+.or-c .sub{color:var(--text)}
+.or-c[style*="--c"]{background:color-mix(in srgb,var(--c) 22%,var(--surface));box-shadow:inset 0 -3px 0 var(--c)}
+.or-h{min-height:30px;background:none;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.or-h.tod{color:var(--accent)}
+.or-c.tod:not([style*="--c"]){outline:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}
+.or-t{flex-direction:column;gap:1px;background:none;font-weight:400;color:var(--muted)}.or-t b{font-size:13px;color:var(--text)}.or-t span{font-size:9.5px;line-height:1.1}
+.or-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;font-size:12px;color:var(--muted)}.or-l{display:inline-flex;align-items:center;gap:6px}.or-l i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.orcard{display:grid;gap:8px}.orc-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.orc-l{display:flex;flex-wrap:wrap;gap:6px}.orc-p{font-size:13px;border-radius:99px;padding:4px 11px;background:color-mix(in srgb,var(--c,var(--muted)) 20%,var(--surface));border:1px solid color-mix(in srgb,var(--c,var(--muted)) 45%,transparent)}.orc-p b{opacity:.7;margin-right:2px}
+.or-ed{display:flex;align-items:center;gap:8px;margin:5px 0}.or-ed input{flex:1;min-width:0}.or-n{width:26px;font-weight:700;color:var(--muted);font-size:13px}
+.or-btns{display:flex;gap:8px;margin:8px 0}
+.or-day{border:1px solid var(--border);border-radius:12px;padding:8px 12px;margin-top:8px}.or-day summary{cursor:pointer;font-weight:700;padding:4px 0}
 .logmeta{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0 2px}.logmeta span{font-size:12px;background:var(--surface-2,rgba(120,120,140,.12));border-radius:99px;padding:2px 9px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}.logmeta i{width:8px;height:8px;border-radius:50%;display:inline-block}.logmeta .lm-s{color:var(--text);font-weight:600}
 .logdiff{margin:6px 0 4px;display:grid;gap:4px}
 .lgd{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;font-size:13px;background:var(--surface-2,rgba(120,120,140,.1));border-radius:8px;padding:6px 9px}
@@ -646,7 +664,7 @@ if (configured && !loadError) {
 }
 
 /* ================= stato ================= */
-const VIEWS = ["home", "cal", "notices", "account", "class", "other", "admin"];
+const VIEWS = ["home", "cal", "notices", "account", "class", "other", "admin", "orario"];
 const REP_VIEWS = ["class", "other", "admin"];
 const S = {
   user: null, role: "student", name: "", hasProfile: false, pRole: "student", cid: null, mems: [], memsReady: false, cals: [], calDocs: {}, ccodes: [], mainName: "", pendingOpen: null, hubCfg: {},
@@ -998,6 +1016,69 @@ function viewClass() {
   <section class="card"><div class="card-h"><h3>Elenco della classe</h3><button class="btn sm" data-action="editroster">${ic("edit", 15)} ${n ? "Modifica" : "Inserisci"}</button></div>
     <p class="muted small">${n ? `${n} nomi: ${esc(roster().join(", "))}` : "Inserisci i nomi dei compagni una sola volta: ogni nuovo elenco partirà da qui."}</p></section>`;
 }
+
+/* ================= orario di classe (config/orario: legge chi ha accesso, scrive l'admin) ================= */
+const ODAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab"], ODAYS_L = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
+const PRESET_VEU = { title: "Orario classico europeo · V EU 2026-2027",
+  times: ["08:30 – 09:20", "09:20 – 10:10", "10:10 – 11:00", "11:00 – 11:10", "11:10 – 12:00", "12:00 – 12:50", "12:50 – 13:40", "13:40 – 14:40", "14:40 – 15:30", "15:30 – 16:20", "16:20 – 17:10"],
+  cells: (() => { const SG = "Studio guidato – Aule tematiche", P = "Pausa", PP = "Pausa pranzo";
+    const rows = [["Latino, Greco, Geografia", "Chimica", "Matematica e Fisica", "Latino, Greco, Geografia", "Matematica e Fisica"], ["Latino, Greco, Geografia", "Storia e Filosofia", "Matematica e Fisica", "Italiano", "Latino, Greco, Geografia"], ["Storia e Filosofia", "Storia e Filosofia", "Francese", "Matematica e Fisica", "Latino, Greco, Geografia"], [P, P, P, P, P],
+      ["Storia e Filosofia", "Storia dell'arte", "Inglese", "Storia e Filosofia", "Inglese"], ["Inglese", "Francese", "Diritto", "Storia e Filosofia", "Italiano"], ["Matematica e Fisica", SG, SG, "Francese", "Italiano"], [PP, PP, PP, PP, PP],
+      ["Italiano", "Latino, Greco, Geografia", "Storia e Filosofia", SG, "Chimica"], ["Diritto", "Matematica e Fisica", "Latino, Greco, Geografia", "Francese", "Ed. fisica"], ["Storia dell'arte", "Matematica e Fisica", "Religione", "Inglese", "Ed. fisica"]];
+    return Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [d, rows.map((r) => r[d] || "")])); })() };
+const orarioNow = () => S.orario || (S.cid === "main" ? PRESET_VEU : null);
+const orarioHas = () => { const o = orarioNow(); return !!(o && (o.times || []).length && Object.values(o.cells || {}).some((a) => (a || []).some((x) => String(x || "").trim()))); };
+const isBreak = (o, i) => { const v = [0, 1, 2, 3, 4].map((d) => String(((o.cells || {})[d] || [])[i] || "").trim()); return /^pausa/i.test(v[0]) && v.every((x) => x === v[0]); };
+const orExact = (txt) => { const n = norm(String(txt || "").trim()); return n ? S.subjects.find((x) => norm(x.name) === n) : null; };
+const orSubj = (txt) => {
+  const m = orExact(txt); if (m) return m;
+  const n = norm(String(txt || "").trim()); if (n.length < 4) return null;
+  return S.subjects.filter((x) => { const k = norm(x.name); return k.length >= 4 && (n.includes(k) || k.includes(n)); }).sort((a, b) => b.name.length - a.name.length)[0] || null;
+};
+const orLabel = (txt) => String(txt || "").trim();
+function orarioTable() {
+  const o = orarioNow(), times = o.times || [], cells = o.cells || {};
+  const cols = [0, 1, 2, 3, 4].concat((cells[5] || []).some((x) => String(x || "").trim()) ? [5] : []);
+  const today = (new Date().getDay() + 6) % 7, used = new Map();
+  let k = 0;
+  const head = `<div class="or-c or-h"></div>` + cols.map((d) => `<div class="or-c or-h ${d === today ? "tod" : ""}">${ODAYS[d]}</div>`).join("");
+  const rows = times.map((t, i) => {
+    if (isBreak(o, i)) return `<div class="or-c or-t"><span>${esc(t)}</span></div><div class="or-brk" style="grid-column:span ${cols.length}">${esc(String((cells[0] || [])[i]).trim())}</div>`;
+    k++;
+    return `<div class="or-c or-t"><b>${k}ª</b><span>${esc(t)}</span></div>` + cols.map((d) => {
+      const v = String((cells[d] || [])[i] || "").trim(), m = orSubj(v);
+      if (m) used.set(m.id, m);
+      return `<div class="or-c ${d === today ? "tod" : ""} ${v ? "" : "empty"} ${v.length > 14 ? "long" : ""}" ${m ? `style="--c:${esc(m.color)}"` : ""} title="${esc(v)}">${v ? `<span class="${m ? "sub" : ""}">${esc(orLabel(v))}</span>` : "–"}</div>`;
+    }).join("");
+  }).join("");
+  const legend = [...used.values()].map((m) => `<span class="or-l"><i style="background:${esc(m.color)}"></i>${esc(m.abbr || subjAbbr(m.name))} · ${esc(m.name)}</span>`).join("");
+  void legend;
+  return `${o.title ? `<p class="or-title">${esc(o.title)}</p>` : ""}<div class="or-grid" style="--n:${cols.length}">${head}${rows}</div>`;
+}
+function viewOrario() {
+  return `<div class="page-h"><h1>Orario di classe</h1>${isAdmin() ? `<button class="btn sm primary" data-action="editorario">${ic("edit", 16)} Modifica</button>` : ""}</div>
+  <section class="card">${orarioHas() ? orarioTable() : empty("clock", isAdmin() ? "L'orario non c'è ancora: tocca Modifica per inserirlo." : "L'orario non è ancora stato inserito.")}</section>`;
+}
+let orEd = null;
+const orRead = (f) => {
+  const fd = new FormData(f), n = +f.dataset.n, times = [], cells = {};
+  for (let i = 0; i < n; i++) times.push(String(fd.get("t" + i) || "").trim());
+  for (let d = 0; d < 6; d++) { cells[d] = []; for (let i = 0; i < n; i++) cells[d].push(String(fd.get(`c${d}_${i}`) || "").trim()); }
+  return { title: String(fd.get("title") || "").trim().slice(0, 80), times, cells };
+};
+function orForm(st) {
+  const n = st.times.length;
+  return `<div class="sheet-h"><h3>Orario di classe</h3><button type="button" class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
+  <form id="orarioform" class="form" data-n="${n}"><datalist id="orsubj">${S.subjects.map((x) => `<option value="${esc(x.name)}">`).join("")}</datalist>
+    <p class="muted small">Scrivi le ore e poi, per ogni giorno, la materia. Se scrivi il nome di una materia del calendario prende il suo colore.</p>
+    <label class="small">Titolo (facoltativo)<input name="title" value="${esc(st.title || "")}" maxlength="80" placeholder="Es. Orario 2026-27"></label>
+    <b class="small">Ore</b>
+    ${st.times.map((t, i) => `<div class="or-ed"><span class="or-n">${i + 1}ª</span><input name="t${i}" value="${esc(t)}" placeholder="08:00 – 09:00" maxlength="20" aria-label="Orario della ${i + 1}ª ora"></div>`).join("")}
+    <div class="or-btns"><button type="button" class="btn sm" data-action="oradd">+ Aggiungi un'ora</button>${n > 1 ? `<button type="button" class="btn sm" data-action="orrem">– Togli l'ultima</button>` : ""}</div>
+    ${ODAYS_L.map((dn, d) => `<details class="or-day" ${d < 1 ? "open" : ""}><summary>${dn}</summary>${st.times.map((t, i) => `<div class="or-ed"><span class="or-n">${i + 1}ª</span><input name="c${d}_${i}" list="orsubj" value="${esc((st.cells[d] || [])[i] || "")}" placeholder="Libera" maxlength="40" aria-label="${dn}, ${i + 1}ª ora"></div>`).join("")}</details>`).join("")}
+    <div class="sheet-f"><button type="button" class="btn danger" data-action="orclear">Svuota</button><span class="spacer"></span><button type="button" class="btn" data-action="closemodal">Annulla</button><button class="btn primary" type="submit">Salva</button></div></form>`;
+}
+const orOpen = (st) => { orEd = st; openModal(orForm(st)); };
 function viewOther() {
   return `<div class="page-h"><h1>Altro</h1></div>
   <section class="card"><div class="list-actions">
@@ -1349,6 +1430,7 @@ function viewAccount() {
     <div class="seg">${[["on", "Attive"], ["off", "Disattivate"]].map(([k, l]) => `<button class="${(localStorage.getItem("feste") === "off" ? "off" : "on") === k ? "on" : ""}" data-action="setfeste" data-v="${k}">${l}</button>`).join("")}</div>
     <div class="list-actions">
       ${notifOk ? `<button class="btn" data-action="notif" ${Notification.permission === "granted" ? "disabled" : ""}>${ic("bell", 16)} ${Notification.permission === "granted" ? "Avvisi del browser attivi" : "Attiva avvisi del browser"}</button>` : ""}
+      <button class="btn" data-action="nav" data-view="orario">${ic("clock", 16)} Orario di classe</button>
       <button class="btn" data-action="share">${ic("share", 16)} Condividi il link</button>
       <button class="btn" data-action="pdfmonth">${ic("download", 16)} PDF del mese</button>
       <button class="btn" data-action="exportall">${ic("download", 16)} Esporta (.ics)</button>
@@ -1569,7 +1651,7 @@ function renderInner() {
   const vw = (REP_VIEWS.includes(S.view) && !isRep()) || (S.view === "admin" && !isAdmin()) ? "home" : S.view;
   const lockBanner = S.cfg.readOnly && (S.role === "rep" || S.role === "admin") ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Modifiche bloccate</span><p>${S.role === "admin" ? "È attiva la “sola lettura”: i rappresentanti non possono modificare nulla." : "L'amministratore ha messo il calendario in sola lettura: per ora non puoi modificare."}</p>${S.role === "admin" ? `<button class="btn sm" data-action="unlock" style="margin-top:8px">Sblocca i rappresentanti</button>` : ""}</div></section>` : "";
   const cfgBanner = lockBanner + (S.cfg.banner ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Avviso della classe</span><p>${esc(S.cfg.banner)}</p></div></section>` : "");
-  main.innerHTML = err + cfgBanner + { home: viewHome, cal: viewCalendar, notices: viewNotices, account: viewAccount, class: viewClass, other: viewOther, admin: viewAdmin }[vw]();
+  main.innerHTML = err + cfgBanner + { orario: viewOrario, home: viewHome, cal: viewCalendar, notices: viewNotices, account: viewAccount, class: viewClass, other: viewOther, admin: viewAdmin }[vw]();
   const pickList = $("#absbody .attlist"); if (pickList) pickList.scrollTop = pickTop;
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.pos, keep.pos); } catch {} } }
 }
@@ -1589,7 +1671,7 @@ function notifyChange(title, body) {
 let dataUnsubs = [], dataOn = false;
 function stopData() {
   dataUnsubs.forEach((u) => u()); dataUnsubs = []; dataOn = false;
-  S.events = []; S.subjects = []; S.anns = []; S.log = []; S.cfg = {}; S.evStud = {}; S.evLab = {}; S.loaded.events = S.loaded.subjects = false; applyCfg();
+  S.events = []; S.subjects = []; S.anns = []; S.log = []; S.cfg = {}; S.orario = null; S.evStud = {}; S.evLab = {}; S.loaded.events = S.loaded.subjects = false; applyCfg();
 }
 function applyCfg() {
   const r = document.documentElement.style, c = S.cfg.accent;
@@ -1610,6 +1692,7 @@ function startData() {
   };
   const sub = (...a) => dataUnsubs.push(onSnapshot(...a));
   sub(collection(db, "subjects"), (s) => { S.subjects = mapDocs(s).sort((a, b) => a.name.localeCompare(b.name)); S.loaded.subjects = true; S.error = ""; render(); }, err);
+  sub(doc(db, "config", "orario"), (d) => { S.orario = d.exists() ? d.data() : null; render(); }, () => {});
   let firstE = true;
   sub(query(collection(db, "events"), orderBy("date")), (s) => { S.events = mapDocs(s); S.loaded.events = true; render(); if (firstE) { firstE = false; remindTomorrow(); } }, err);
   sub(collection(db, "eventStudents"), (s) => { S.evStud = Object.fromEntries(s.docs.map((d) => [d.id, d.data().names || []])); S.evLab = Object.fromEntries(s.docs.map((d) => [d.id, d.data().label || ""])); render(); }, () => { S.evStud = {}; S.evLab = {}; });
@@ -2484,6 +2567,10 @@ const actions = {
   },
   newann: () => annForm(),
   bdaytest: () => { const f = document.getElementById("hubform"); if (f) S.hubCfg = { ...S.hubCfg, bname: new FormData(f).get("bname") || S.hubCfg.bname }; showCelebration((f && new FormData(f).get("ptheme")) || "compleanno", true); },
+  editorario: () => { const o = orarioNow(); orOpen(o && (o.times || []).length ? { title: o.title || "", times: [...o.times], cells: Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [d, [...((o.cells || {})[d] || [])]])) } : { title: "", times: ["08:00 – 09:00", "09:00 – 10:00", "10:00 – 11:00", "11:00 – 12:00", "12:00 – 13:00", "13:00 – 14:00"], cells: Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [d, []])) }); },
+  oradd: () => { const st = orRead($("#orarioform")); if (st.times.length >= 12) return; st.times.push(""); for (let d = 0; d < 6; d++) st.cells[d].push(""); orOpen(st); },
+  orrem: () => { const st = orRead($("#orarioform")); if (st.times.length <= 1) return; st.times.pop(); for (let d = 0; d < 6; d++) st.cells[d].pop(); orOpen(st); },
+  orclear: async () => { if (!confirm("Svuotare tutto l'orario?")) return; try { await deleteDoc(doc(db, "config", "orario")); closeModal(); toast("Orario svuotato"); } catch (err) { fail(err); } },
   gateenter: async (el) => {
     const name = ($("#gname")?.value || "").trim().slice(0, 60), code = ($("#gcode")?.value || "").trim();
     if (!name || !code) { toast("Scrivi il tuo nome e il codice."); return; }
@@ -2836,6 +2923,11 @@ function bind() {
       if (!to.length) { toast("Scegli almeno una persona."); return; }
       addDoc(collection(db, "shares"), { title: String(fd.get("title") || "").trim() || "Impegni", note: String(fd.get("note") || "").trim(), q: f.dataset.q, subjectId: f.dataset.sub, from: f.dataset.from, until: f.dataset.to, to, createdBy: S.user.uid, createdAt: serverTimestamp() })
         .then(() => { closeModal(); toast(`Inviato a ${to.length === 1 ? "1 account" : to.length + " account"}`); }).catch(fail);
+    }
+    else if (f.id === "orarioform") {
+      if (!isAdmin()) return;
+      const st = orRead(f);
+      setDoc(doc(db, "config", "orario"), { title: st.title, times: st.times, cells: st.cells, updatedAt: serverTimestamp(), updatedBy: S.user.uid }).then(() => { closeModal(); toast("Orario salvato"); }).catch(fail);
     }
     else if (f.id === "siteform") {
       const fd = new FormData(f);
