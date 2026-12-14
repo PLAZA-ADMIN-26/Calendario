@@ -312,8 +312,9 @@ html.no-anim #bday i,html.no-anim #bday.go .bd-cake{animation:none}
 @media (prefers-reduced-motion:reduce){#bday i,#bday.go .bd-cake{animation:none}}
 .or-grid{display:grid;grid-template-columns:44px repeat(var(--n),minmax(0,1fr));gap:4px}
 .or-c{min-height:46px;border-radius:10px;background:var(--surface-2,rgba(120,120,140,.1));display:flex;align-items:center;justify-content:center;text-align:center;font-size:clamp(9px,2.45vw,12.5px);font-weight:600;letter-spacing:-.02em;padding:4px 1px;overflow:hidden;overflow-wrap:break-word}
-.or-c.long{font-size:clamp(8.5px,2.3vw,11px)}
+.or-c.long{font-size:clamp(7.5px,2.05vw,11px);overflow-wrap:anywhere;hyphens:none;line-height:1.15}
 .or-brk{display:flex;align-items:center;justify-content:center;font-style:italic;color:var(--muted);font-size:12px;border-radius:10px;border:1px dashed var(--border);min-height:28px}
+.or-acts{display:flex;gap:8px}
 .or-title{font-size:13px;color:var(--muted);margin:0 0 12px;font-weight:600}
 .or-c.empty{color:var(--muted);font-weight:400;opacity:.6}
 .or-c .sub{color:var(--text)}
@@ -420,6 +421,15 @@ legend{font-size:13px;font-weight:550;color:var(--muted);padding:0 6px}
   body.print-abs{background:#fff!important;color:#000!important}
   body.print-abs>*:not(#printarea){display:none!important}
   body.print-abs #printarea{display:block;font-size:11.5pt;line-height:1.45;color:#000}
+  #printarea.orprint{font-size:12pt}
+  #printarea.orprint h1{font-size:22pt;margin:0 0 1mm}
+  #printarea.orprint .pmeta{margin:0 0 4mm;padding-bottom:2mm;font-size:12pt}
+  #printarea.orprint table{table-layout:fixed;width:100%;border-collapse:collapse;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #printarea.orprint th,#printarea.orprint td{border:1pt solid #222;padding:1.5mm;text-align:center;vertical-align:middle;width:auto;font-size:12.5pt;font-weight:700;height:14.5mm;overflow-wrap:anywhere;line-height:1.2}
+  #printarea.orprint thead th{background:#e8eaf2;font-size:14pt;height:10mm;text-transform:uppercase;letter-spacing:.04em}
+  #printarea.orprint tbody th{width:27mm;font-size:9.5pt;font-weight:400;background:#f1f2f6}
+  #printarea.orprint tbody th b{font-size:12pt}
+  #printarea.orprint tr.brk th,#printarea.orprint tr.brk td{height:8mm;font-size:11pt;font-style:italic;font-weight:400;background:#ececec;color:#333}
   #printarea h1{font-size:18pt;margin:0 0 2mm}
   #printarea .pmeta{margin:0 0 6mm;padding-bottom:3mm;border-bottom:1.5pt solid #000}
   #printarea h2{font-size:14pt;margin:6mm 0 2mm;break-after:avoid}
@@ -1022,18 +1032,28 @@ const ODAYS = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab"], ODAYS_L = ["Lunedì", 
 const PRESET_VEU = { title: "Orario classico europeo · V EU 2026-2027",
   times: ["08:30 – 09:20", "09:20 – 10:10", "10:10 – 11:00", "11:00 – 11:10", "11:10 – 12:00", "12:00 – 12:50", "12:50 – 13:40", "13:40 – 14:40", "14:40 – 15:30", "15:30 – 16:20", "16:20 – 17:10"],
   cells: (() => { const SG = "Studio guidato – Aule tematiche", P = "Pausa", PP = "Pausa pranzo";
-    const rows = [["Latino, Greco, Geografia", "Chimica", "Matematica e Fisica", "Latino, Greco, Geografia", "Matematica e Fisica"], ["Latino, Greco, Geografia", "Storia e Filosofia", "Matematica e Fisica", "Italiano", "Latino, Greco, Geografia"], ["Storia e Filosofia", "Storia e Filosofia", "Francese", "Matematica e Fisica", "Latino, Greco, Geografia"], [P, P, P, P, P],
-      ["Storia e Filosofia", "Storia dell'arte", "Inglese", "Storia e Filosofia", "Inglese"], ["Inglese", "Francese", "Diritto", "Storia e Filosofia", "Italiano"], ["Matematica e Fisica", SG, SG, "Francese", "Italiano"], [PP, PP, PP, PP, PP],
-      ["Italiano", "Latino, Greco, Geografia", "Storia e Filosofia", SG, "Chimica"], ["Diritto", "Matematica e Fisica", "Latino, Greco, Geografia", "Francese", "Ed. fisica"], ["Storia dell'arte", "Matematica e Fisica", "Religione", "Inglese", "Ed. fisica"]];
+    const rows = [["Latino/Greco/Geografia", "Chimica", "Matematica/Fisica", "Latino/Greco/Geografia", "Matematica/Fisica"], ["Latino/Greco/Geografia", "Storia/Filosofia", "Matematica/Fisica", "Italiano", "Latino/Greco/Geografia"], ["Storia/Filosofia", "Storia/Filosofia", "Francese", "Matematica/Fisica", "Latino/Greco/Geografia"], [P, P, P, P, P],
+      ["Storia/Filosofia", "Storia dell'arte", "Inglese", "Storia/Filosofia", "Inglese"], ["Inglese", "Francese", "Diritto", "Storia/Filosofia", "Italiano"], ["Matematica/Fisica", SG, SG, "Francese", "Italiano"], [PP, PP, PP, PP, PP],
+      ["Italiano", "Latino/Greco/Geografia", "Storia/Filosofia", SG, "Chimica"], ["Diritto", "Matematica/Fisica", "Latino/Greco/Geografia", "Francese", "Ed. fisica"], ["Storia dell'arte", "Matematica/Fisica", "Religione", "Inglese", "Ed. fisica"]];
     return Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [d, rows.map((r) => r[d] || "")])); })() };
 const orarioNow = () => S.orario || (S.cid === "main" ? PRESET_VEU : null);
 const orarioHas = () => { const o = orarioNow(); return !!(o && (o.times || []).length && Object.values(o.cells || {}).some((a) => (a || []).some((x) => String(x || "").trim()))); };
 const isBreak = (o, i) => { const v = [0, 1, 2, 3, 4].map((d) => String(((o.cells || {})[d] || [])[i] || "").trim()); return /^pausa/i.test(v[0]) && v.every((x) => x === v[0]); };
 const orExact = (txt) => { const n = norm(String(txt || "").trim()); return n ? S.subjects.find((x) => norm(x.name) === n) : null; };
+const OR_ALIAS = { "ed fisica": ["scienze motorie", "educazione fisica", "motorie"], "educazione fisica": ["scienze motorie"], chimica: ["scienze naturali", "scienze", "chimica e biologia"], biologia: ["scienze naturali", "scienze"], arte: ["storia dell arte", "disegno e storia dell arte"], "storia dell arte": ["disegno e storia dell arte", "arte"], diritto: ["diritto ed economia", "diritto ed economia politica", "diritto e economia"], francese: ["lingua straniera 2", "lingua straniera", "seconda lingua"], inglese: ["lingua straniera 1", "lingua inglese"], religione: ["irc", "religione cattolica", "ora alternativa"] };
 const orSubj = (txt) => {
-  const m = orExact(txt); if (m) return m;
-  const n = norm(String(txt || "").trim()); if (n.length < 4) return null;
-  return S.subjects.filter((x) => { const k = norm(x.name); return k.length >= 4 && (n.includes(k) || k.includes(n)); }).sort((a, b) => b.name.length - a.name.length)[0] || null;
+  const clean = (x) => norm(String(x || "").trim()).replace(/['’`.]/g, " ").replace(/\s+/g, " ").trim();
+  const n = clean(txt); if (!n) return null;
+  const by = (k) => S.subjects.find((x) => clean(x.name) === k);
+  if (n.includes("/")) return by(n);
+  return by(n) || (OR_ALIAS[n] || []).map(by).find(Boolean) || (n.length < 4 ? null : S.subjects.filter((x) => { const k = clean(x.name); return k.length >= 4 && (n.includes(k) || k.includes(n)); }).sort((a, b) => a.name.length - b.name.length)[0]) || null;
+};
+const orParts = (v) => String(v || "").split("/").map((x) => orSubj(x.trim())).filter(Boolean);
+const orStyle = (v, base, pct) => {
+  const ms = orParts(v); if (!ms.length) return "";
+  if (ms.length === 1 && !String(v).includes("/")) return `--c:${ms[0].color};background:color-mix(in srgb,${ms[0].color} ${pct}%,${base});box-shadow:inset 0 -3px 0 ${ms[0].color}`;
+  const n = ms.length, tint = ms.map((m, i) => `color-mix(in srgb,${m.color} ${pct}%,${base}) ${Math.round((i + .5) * 100 / n)}%`).join(","), bar = ms.map((m, i) => `${m.color} ${Math.round((i + .5) * 100 / n)}%`).join(",");
+  return `--c:${ms[0].color};background:linear-gradient(90deg,${bar}) bottom/100% 3px no-repeat,linear-gradient(90deg,${tint})`;
 };
 const orLabel = (txt) => String(txt || "").trim();
 function orarioTable() {
@@ -1047,8 +1067,7 @@ function orarioTable() {
     k++;
     return `<div class="or-c or-t"><b>${k}ª</b><span>${esc(t)}</span></div>` + cols.map((d) => {
       const v = String((cells[d] || [])[i] || "").trim(), m = orSubj(v);
-      if (m) used.set(m.id, m);
-      return `<div class="or-c ${d === today ? "tod" : ""} ${v ? "" : "empty"} ${v.length > 14 ? "long" : ""}" ${m ? `style="--c:${esc(m.color)}"` : ""} title="${esc(v)}">${v ? `<span class="${m ? "sub" : ""}">${esc(orLabel(v))}</span>` : "–"}</div>`;
+      return `<div class="or-c ${d === today ? "tod" : ""} ${v ? "" : "empty"} ${v.length > 14 ? "long" : ""}" style="${esc(orStyle(v, "var(--surface)", 22))}" title="${esc(v)}">${v ? `<span class="${m ? "sub" : ""}">${esc(orLabel(v)).replace(/\//g, "/<wbr>")}</span>` : "–"}</div>`;
     }).join("");
   }).join("");
   const legend = [...used.values()].map((m) => `<span class="or-l"><i style="background:${esc(m.color)}"></i>${esc(m.abbr || subjAbbr(m.name))} · ${esc(m.name)}</span>`).join("");
@@ -1056,8 +1075,29 @@ function orarioTable() {
   return `${o.title ? `<p class="or-title">${esc(o.title)}</p>` : ""}<div class="or-grid" style="--n:${cols.length}">${head}${rows}</div>`;
 }
 function viewOrario() {
-  return `<div class="page-h"><h1>Orario di classe</h1>${isAdmin() ? `<button class="btn sm primary" data-action="editorario">${ic("edit", 16)} Modifica</button>` : ""}</div>
+  return `<div class="page-h"><h1>Orario di classe</h1><span class="or-acts">${orarioHas() ? `<button class="btn sm" data-action="orariopdf">${ic("download", 15)} PDF</button>` : ""}${isAdmin() ? `<button class="btn sm primary" data-action="editorario">${ic("edit", 16)} Modifica</button>` : ""}</span></div>
   <section class="card">${orarioHas() ? orarioTable() : empty("clock", isAdmin() ? "L'orario non c'è ancora: tocca Modifica per inserirlo." : "L'orario non è ancora stato inserito.")}</section>`;
+}
+
+function printOrario() {
+  const o = orarioNow(); if (!o) return;
+  const times = o.times || [], cells = o.cells || {}, cols = [0, 1, 2, 3, 4].concat((cells[5] || []).some((x) => String(x || "").trim()) ? [5] : []);
+  let k = 0;
+  const body = times.map((t, i) => {
+    if (isBreak(o, i)) return `<tr class="brk"><th>${esc(t)}</th><td colspan="${cols.length}">${esc(String((cells[0] || [])[i]).trim())}</td></tr>`;
+    k++;
+    return `<tr><th><b>${k}ª ora</b><br>${esc(t)}</th>${cols.map((d) => { const v = String((cells[d] || [])[i] || "").trim(), m = orSubj(v); return `<td style="${esc(orStyle(v, "#fff", 32))}">${esc(v).replace(/\//g, "/<wbr>")}</td>`; }).join("")}</tr>`;
+  }).join("");
+  clearPrint();
+  const el = document.createElement("div");
+  el.id = "printarea"; el.className = "orprint";
+  el.innerHTML = `<style>@page{size:A4 landscape;margin:8mm}@media print{:root,:root[data-theme]{color-scheme:light!important;background:#fff!important}}</style>
+    <h1>${esc(o.title || "Orario di classe")}</h1><p class="pmeta">${esc(cls())}</p>
+    <table><thead><tr><th></th>${cols.map((d) => `<th>${ODAYS_L[d]}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table>`;
+  document.body.append(el);
+  document.body.classList.add("print-abs");
+  window.print();
+  setTimeout(() => document.addEventListener("pointerdown", clearPrint, { once: true }), 0);
 }
 let orEd = null;
 const orRead = (f) => {
@@ -2567,6 +2607,7 @@ const actions = {
   },
   newann: () => annForm(),
   bdaytest: () => { const f = document.getElementById("hubform"); if (f) S.hubCfg = { ...S.hubCfg, bname: new FormData(f).get("bname") || S.hubCfg.bname }; showCelebration((f && new FormData(f).get("ptheme")) || "compleanno", true); },
+  orariopdf: () => printOrario(),
   editorario: () => { const o = orarioNow(); orOpen(o && (o.times || []).length ? { title: o.title || "", times: [...o.times], cells: Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [d, [...((o.cells || {})[d] || [])]])) } : { title: "", times: ["08:00 – 09:00", "09:00 – 10:00", "10:00 – 11:00", "11:00 – 12:00", "12:00 – 13:00", "13:00 – 14:00"], cells: Object.fromEntries([0, 1, 2, 3, 4, 5].map((d) => [d, []])) }); },
   oradd: () => { const st = orRead($("#orarioform")); if (st.times.length >= 12) return; st.times.push(""); for (let d = 0; d < 6; d++) st.cells[d].push(""); orOpen(st); },
   orrem: () => { const st = orRead($("#orarioform")); if (st.times.length <= 1) return; st.times.pop(); for (let d = 0; d < 6; d++) st.cells[d].pop(); orOpen(st); },
