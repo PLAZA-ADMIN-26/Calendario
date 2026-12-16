@@ -820,7 +820,7 @@ const logRow = (l, withUndo) => {
 /* ================= viste ================= */
 /* ===== carico della settimana ===== */
 function loadCard() {
-  const t = todayStr(), off = S.loadWeek || 0, ws = addDays(mondayOf(t), 7 * off), map = groupDays(S.events);
+  const t = todayStr(), off = S.loadWeek || 0, ws = addDays(mondayOf(t), 7 * off), map = groupDays(pubEvents());
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = addDays(ws, i), evs = [...(map[d] || [])].sort(strongFirst);
     return { d, evs, strong: evs.filter((e) => TYPES[e.type]?.strong).length };
@@ -860,9 +860,9 @@ function updateLoadHint(form) {
 
 function viewHome() {
   const t = todayStr();
-  const today = S.events.filter((e) => occurs(e, t)).sort(byDay);
-  const upcoming = S.events.filter((e) => e.date > t).sort(byDay).slice(0, 8);
-  const next = S.events.filter((e) => e.date >= t && TYPES[e.type]?.strong).sort(byDay)[0];
+  const today = pubEvents().filter((e) => occurs(e, t)).sort(byDay);
+  const upcoming = pubEvents().filter((e) => e.date > t).sort(byDay).slice(0, 8);
+  const next = pubEvents().filter((e) => e.date >= t && TYPES[e.type]?.strong).sort(byDay)[0];
   const imp = S.anns.find((a) => a.important && Date.now() - ms(a.createdAt) < 14 * 864e5);
   const first = S.name ? firstName(S.name) : "";
 
@@ -878,13 +878,13 @@ function viewHome() {
   }
 
   const hr = new Date().getHours(), greet = hr < 6 ? "Buonanotte" : hr < 13 ? "Buongiorno" : hr < 18 ? "Buon pomeriggio" : "Buonasera";
-  const weekN = S.events.filter((e) => e.date > t && e.date <= addDays(t, 7)).length;
+  const weekN = pubEvents().filter((e) => e.date > t && e.date <= addDays(t, 7)).length;
   const sub = S.cfg.homeMsg || (today.some((e) => TYPES[e.type]?.strong) ? "Oggi c'è qualcosa di importante: respira, sei più pronto di quanto pensi." : "Ecco cosa ti aspetta: con un po' di calma, andrà benissimo.");
   const hc = /^#[0-9a-f]{6}$/i.test(S.cfg.homeColor || "") ? S.cfg.homeColor : "var(--accent)";
   return `<section class="hero d-${decoOf(S.cfg.homeDeco, "cerchio")}" style="--hc:${hc};--ph:${((Date.now() / 1000) % 60).toFixed(2)}s"><h1>${first ? `${greet}, ${esc(first)}` : esc(cls())}</h1><div class="date">${longDate(t)}</div><p class="sub">${esc(sub)}</p>
     <div class="hstats"><span>Oggi: ${today.length ? today.length + (today.length === 1 ? " impegno" : " impegni") : "nessun impegno"}</span><span>Prossimi 7 giorni: ${weekN}</span></div></section>
   ${imp ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Comunicazione importante</span><h3>${esc(imp.title)}</h3>${imp.body ? `<p>${esc(imp.body)}</p>` : ""}</div></section>` : ""}
-  ${isAdmin() && S.events.some((e) => occurs(e, addDays(t, 1))) ? `<section class="card banner">${ic("clock", 20)}<div><span class="eyebrow">Domani</span>${S.events.filter((e) => occurs(e, addDays(t, 1))).sort(strongFirst).map((e) => `<p><b>${esc(fullTitle(e))}</b> · ${esc(subj(e.subjectId).name)}${e.time ? " · " + esc(timeRange(e)) : ""}</p>`).join("")}</div></section>` : ""}
+  ${isAdmin() && pubEvents().some((e) => occurs(e, addDays(t, 1))) ? `<section class="card banner">${ic("clock", 20)}<div><span class="eyebrow">Domani</span>${pubEvents().filter((e) => occurs(e, addDays(t, 1))).sort(strongFirst).map((e) => `<p><b>${esc(fullTitle(e))}</b> · ${esc(subj(e.subjectId).name)}${e.time ? " · " + esc(timeRange(e)) : ""}</p>`).join("")}</div></section>` : ""}
   ${shareCards()}
   <div class="grid2"><div>
     ${nextCard}
@@ -923,12 +923,20 @@ function viewCalendar() {
   ${isRep() ? `<button class="fab" data-action="new" aria-label="Nuovo evento">${ic("plus", 26)}</button>` : ""}`;
 }
 
+// Gli impegni con persone indicate (es. verifiche di recupero) non sono "per tutti":
+// compaiono solo cercando il nome di una di quelle persone, e solo se non sono già passati.
+const pubEvents = () => S.events.filter((e) => !studsOf(e.id).length);
 function filtered() {
-  const { subject, type, q } = S.filters, needle = q.trim().toLowerCase();
-  return S.events.filter((e) =>
-    (!subject || e.subjectId === subject) && (!type || e.type === type) &&
-    (!needle || [e.title, e.description, e.topics, e.notes, subj(e.subjectId).name, TYPES[e.type]?.label, ...studsOf(e.id)].join(" ").toLowerCase().includes(needle))
-  ).sort(byDay);
+  const { subject, type, q } = S.filters, needle = q.trim().toLowerCase(), t = todayStr();
+  return S.events.filter((e) => {
+    if (subject && e.subjectId !== subject) return false;
+    if (type && e.type !== type) return false;
+    const names = studsOf(e.id);
+    if (!needle) return !names.length;
+    if (lastDay(e) < t) return false;
+    if (names.length) return names.some((n) => n.toLowerCase().includes(needle));
+    return [e.title, e.description, e.topics, e.notes, subj(e.subjectId).name, TYPES[e.type]?.label].join(" ").toLowerCase().includes(needle);
+  }).sort(byDay);
 }
 function calBody() {
   const list = filtered();
