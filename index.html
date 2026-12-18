@@ -384,6 +384,20 @@ legend{font-size:13px;font-weight:550;color:var(--muted);padding:0 6px}
 .linkchip:hover{background:var(--accent-soft)}
 .confirm h3{margin-bottom:6px}
 .tabsx{display:flex;gap:6px;margin-bottom:14px}
+.codeerr{animation:cfshake .4s;border-color:var(--danger)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)!important}
+@keyframes cfshake{20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
+#codefx{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:rgba(10,14,30,.45);backdrop-filter:blur(3px);animation:cfin .15s both;transition:opacity .2s}
+#codefx.out{opacity:0}
+@keyframes cfin{from{opacity:0}}
+#codefx .cf{width:160px;height:160px;border-radius:30px;background:var(--surface,#fff);display:grid;place-items:center;box-shadow:0 18px 50px rgba(0,0,0,.3)}
+#codefx .cfd circle{fill:var(--accent,#4a64d4);opacity:.12;animation:cfd .9s linear infinite;animation-delay:calc(var(--i) * -.064s)}
+@keyframes cfd{0%{opacity:1}100%{opacity:.1}}
+#codefx .cfc{fill:none;stroke:#2fb673;stroke-width:5;stroke-linecap:round;stroke-dasharray:252;stroke-dashoffset:252;transform:rotate(-90deg);transform-origin:60px 60px}
+#codefx .cfk{fill:none;stroke:#2fb673;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:60;stroke-dashoffset:60}
+#codefx.done .cfd{display:none}
+#codefx.done .cfc{animation:cfdraw .4s ease-out forwards}
+#codefx.done .cfk{animation:cfdraw .3s .3s ease-out forwards}
+@keyframes cfdraw{to{stroke-dashoffset:0}}
 .formerr{color:var(--danger);font-size:13.5px;min-height:18px}
 
 /* ----- toast ----- */
@@ -2085,6 +2099,34 @@ async function memberWrite(uid, data) {
   b.update(fbDoc(db, "users", uid, "memberships", S.cid), data); b.update(fbDoc(db, "calendars", S.cid, "members", uid), data);
   await b.commit();
 }
+/* Animazioni del codice: sbagliato = i puntini vengono buttati fuori, giusto = anello di puntini e spunta */
+const fxOff = () => document.documentElement.classList.contains("no-anim") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+function codeBad(input) {
+  if (!input) return;
+  input.classList.remove("codeerr"); void input.offsetWidth; input.classList.add("codeerr"); setTimeout(() => input.classList.remove("codeerr"), 700);
+  if (fxOff()) return;
+  const r = input.getBoundingClientRect(), H = 150, cv = document.createElement("canvas"), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.style.cssText = `position:fixed;left:${r.left - 14}px;top:${r.top - H + r.height * .6}px;width:${r.width + 28}px;height:${H}px;pointer-events:none;z-index:210`;
+  cv.width = (r.width + 28) * dpr; cv.height = H * dpr; document.body.append(cv);
+  const g = cv.getContext("2d"); g.scale(dpr, dpr);
+  const col = getComputedStyle(document.documentElement).getPropertyValue("--danger").trim() || "#e5484d";
+  const ps = Array.from({ length: 22 }, () => { const a = -Math.PI / 2 + (Math.random() - .5) * 2.8, v = 3.4 + Math.random() * 3.4; return { x: 14 + r.width * (.15 + Math.random() * .7), y: H - 12, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: 2 + Math.random() * 2.4, life: 1 }; });
+  let t = 0;
+  (function f() {
+    g.clearRect(0, 0, r.width + 28, H); t++;
+    ps.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += .2; p.life -= .017; g.globalAlpha = Math.max(0, p.life); g.fillStyle = col; g.beginPath(); g.arc(p.x, p.y, p.s, 0, 7); g.fill(); });
+    if (t < 66) requestAnimationFrame(f); else cv.remove();
+  })();
+}
+function codeOk() {
+  if (fxOff()) return Promise.resolve();
+  $("#codefx")?.remove();
+  const n = 14, dots = Array.from({ length: n }, (_, i) => { const a = i / n * 6.2832 - 1.5708; return `<circle style="--i:${i}" cx="${(60 + Math.cos(a) * 40).toFixed(1)}" cy="${(60 + Math.sin(a) * 40).toFixed(1)}" r="4"/>`; }).join("");
+  const el = document.createElement("div"); el.id = "codefx"; el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `<div class="cf"><svg viewBox="0 0 120 120" width="120" height="120"><g class="cfd">${dots}</g><circle class="cfc" cx="60" cy="60" r="40"/><path class="cfk" d="M42 61l13 13 24-27"/></svg></div>`;
+  document.body.append(el);
+  return new Promise((res) => { setTimeout(() => el.classList.add("done"), 650); setTimeout(() => { el.classList.add("out"); }, 1450); setTimeout(() => { el.remove(); res(); }, 1650); });
+}
 async function joinCalendar(code, name) {
   let snap = null;
   try { snap = await getDoc(fbDoc(db, "calendarCodes", code)); } catch { return null; }
@@ -2463,15 +2505,15 @@ const actions = {
     el.disabled = true;
     try {
       const j = await joinCalendar(code, name);
-      if (j === "scaduto") { toast("Questo codice è scaduto."); return; }
-      if (j) { closeModal(); S.pendingOpen = j; if (S.mems.some((m) => m.id === j)) { S.pendingOpen = null; calCtl.open(j); } toast("Calendario aggiunto"); return; }
+      if (j === "scaduto") { codeBad($("#hubcode")); toast("Questo codice è scaduto."); return; }
+      if (j) { await codeOk(); closeModal(); S.pendingOpen = j; if (S.mems.some((m) => m.id === j)) { S.pendingOpen = null; calCtl.open(j); } toast("Calendario aggiunto"); return; }
       if (!S.hasProfile) {
         await setDoc(doc(db, "users", auth.currentUser.uid), { displayName: name, role: "student", createdAt: serverTimestamp(), code });
         for (const role of ["rep", "admin"]) { try { await updateDoc(doc(db, "users", auth.currentUser.uid), { role, repCode: code }); break; } catch {} }
-        toast("Calendario aggiunto"); return;
+        codeOk(); toast("Calendario aggiunto"); return;
       }
-      toast("Codice non valido o scaduto.");
-    } catch (err) { console.error(err); toast("Codice non valido o scaduto."); }
+      codeBad($("#hubcode")); toast("Codice non valido o scaduto.");
+    } catch (err) { console.error(err); codeBad($("#hubcode")); toast("Codice non valido o scaduto."); }
     finally { el.disabled = false; }
   },
   leavecal: async (el) => {
@@ -2627,11 +2669,12 @@ const actions = {
     try {
       const user = auth.currentUser || (await signInAnonymously(auth)).user;
       const j = await joinCalendar(code, name);
-      if (j === "scaduto") { el.disabled = false; toast("Questo codice è scaduto."); return; }
-      if (j) { S.pendingOpen = j; if (S.mems.some((m) => m.id === j)) { S.pendingOpen = null; calCtl.open(j); } el.disabled = false; return; }
+      if (j === "scaduto") { el.disabled = false; codeBad($("#gcode")); toast("Questo codice è scaduto."); return; }
+      if (j) { await codeOk(); S.pendingOpen = j; if (S.mems.some((m) => m.id === j)) { S.pendingOpen = null; calCtl.open(j); } el.disabled = false; return; }
       await setDoc(doc(db, "users", user.uid), { displayName: name, role: "student", createdAt: serverTimestamp(), code });
+      codeOk();
     } catch (err) {
-      console.error(err); el.disabled = false;
+      console.error(err); el.disabled = false; codeBad($("#gcode"));
       toast(err?.code === "auth/operation-not-allowed" ? "Manca l'accesso anonimo in Firebase (Authentication > Sign-in method > Anonymous)." : "Codice non valido o scaduto.");
       return;
     }
