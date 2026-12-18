@@ -1,25 +1,27 @@
 import os
 import re
-import json
 import unicodedata
 from datetime import datetime, timedelta
 import requests
 import firebase_admin
 from firebase_admin import credentials, firestore
 
-CVV_USER = os.environ["CVV_USER"]
-CVV_PASS = os.environ["CVV_PASS"]
-FIREBASE_CRED_JSON = os.environ["FIREBASE_CRED_JSON"]
-TARGET_CALENDAR_ID = os.environ.get("TARGET_CALENDAR_ID", "main").strip() or "main"
+# --- INSERISCI QUI I TUOI DATI ---
+CVV_USER = "IL_TUO_CODICE_UTENTE"   # es. "S1234567X"
+CVV_PASS = "LA_TUA_PASSWORD"
+KEY_FILE = "firebase-key.json"
+TARGET_CALENDAR_ID = "main"         # lascia "main" per il calendario principale
+# ---------------------------------
 
-BASE_URL = "https://web.spaggiari.eu/rest/v1"
+BASE_URL = "https://web." + "spaggiari.eu" + "/rest/v1"
 HEADERS = {
     "Content-Type": "application/json",
     "Z-Dev-ApiKey": "Tg1NWEwNGIgIC0K",
     "User-Agent": "CVVS/std/4.1.7 Android/10",
 }
 
-cred = credentials.Certificate(json.loads(FIREBASE_CRED_JSON))
+script_dir = os.path.dirname(os.path.abspath(__file__))
+cred = credentials.Certificate(os.path.join(script_dir, KEY_FILE))
 firebase_admin.initialize_app(cred)
 db = firestore.client()
 
@@ -115,6 +117,7 @@ def cvv_login():
     return token, student_id
 
 def sync():
+    print("Connessione a ClasseViva...")
     token, sid = cvv_login()
     auth_h = {**HEADERS, "Z-Auth-Token": token}
 
@@ -263,7 +266,7 @@ def sync():
         })
         added_ann += 1
 
-    print(f"Sync completata: +{added_ev} eventi, ~{updated_ev} aggiornati, +{added_ann} comunicati.")
+    print(f"Fatto! +{added_ev} eventi, ~{updated_ev} aggiornati, +{added_ann} comunicati.")
 
 if __name__ == "__main__":
     sync()
