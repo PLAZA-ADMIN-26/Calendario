@@ -12,7 +12,7 @@ CVV_PASS = os.environ["CVV_PASS"]
 FIREBASE_CRED_JSON = os.environ["FIREBASE_CRED_JSON"]
 TARGET_CALENDAR_ID = os.environ.get("TARGET_CALENDAR_ID", "main").strip() or "main"
 
-BASE_URL = "https://spaggiari.eu"
+BASE_URL = "https://web.spaggiari.eu/rest/v1"
 HEADERS = {
     "Content-Type": "application/json",
     "Z-Dev-ApiKey": "Tg1NWEwNGIgIC0K",
