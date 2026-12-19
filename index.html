@@ -211,7 +211,7 @@ label input,label select,label textarea{color:var(--text);font-weight:400}
 .toolbar h2{min-width:150px;text-align:center;font-size:17px}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
 .filters .qwrap{grid-column:1/-1}
-@media(min-width:700px){.filters{grid-template-columns:1fr 200px 200px}.filters .qwrap{grid-column:auto}}
+@media(min-width:700px){.filters{grid-template-columns:1fr 180px 180px 180px}.filters .qwrap{grid-column:auto}}
 .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
 .dow{background:var(--surface-2);text-align:center;font-size:11px;font-weight:600;padding:7px 0;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
 .cell{background:var(--surface);min-height:62px;padding:5px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;transition:background .12s}
@@ -380,6 +380,17 @@ legend{font-size:13px;font-weight:550;color:var(--muted);padding:0 6px}
 .detail section{margin-top:14px}
 .detail section h4{color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-size:11.5px;margin-bottom:4px}
 .pre{white-space:pre-wrap;word-break:break-word}
+.ev.cvv,.card.cvv{border:2px solid #dc2626}.ev.cvv:hover{border-color:#dc2626}
+.chip.cvv{border:2px solid #dc2626;border-left:3px solid var(--c)}
+.cvvtag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:650;color:#dc2626;border:1px solid #dc2626;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.nbcard{cursor:pointer}.nbcard.unread{box-shadow:inset 4px 0 0 #dc2626,var(--shadow)}
+.nbcard .nbh{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.nbcard h3{margin:2px 0 4px}.nbcard .nbsnip{color:var(--muted);font-size:14px;margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.nbnew{background:#dc2626;color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:1px 8px;flex:none}
+.nbatt{margin-top:10px}
+.pendcard{border:2px solid #dc2626}.pendcard .pact{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cvvbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.cvvstate{display:inline-flex;align-items:center;gap:6px;font-weight:650}.cvvstate i{width:10px;height:10px;border-radius:50%;background:#16a34a}.cvvstate.off i{background:#dc2626}
 .linkchip{display:inline-flex;align-items:center;gap:6px;margin:4px 6px 0 0;padding:6px 11px;border-radius:99px;border:1px solid var(--border);background:var(--surface);color:var(--accent);text-decoration:none;font-weight:550;font-size:13.5px}
 .linkchip:hover{background:var(--accent-soft)}
 .confirm h3{margin-bottom:6px}
@@ -521,7 +532,7 @@ if (configured) {
    Il calendario esistente resta dov'e' (radice di Firestore) e si chiama "main".
    I calendari nuovi vivono sotto calendars/{id}/...: collection() e doc() instradano
    da sole le raccolte "del calendario" in base al calendario aperto (S.cid). */
-const SCOPED = new Set(["subjects", "events", "eventStudents", "config", "announcements", "classinfo", "changelog", "shares", "trash", "absences"]);
+const SCOPED = new Set(["subjects", "events", "eventStudents", "config", "announcements", "classinfo", "changelog", "shares", "trash", "absences", "noticeboard"]);
 const calBase = () => (S.cid && S.cid !== "main" ? ["calendars", S.cid] : []);
 function collection(d, ...a) { return d === db && SCOPED.has(a[0]) ? fbCollection(db, ...calBase(), ...a) : fbCollection(d, ...a); }
 function doc(d, ...a) { return d === db && SCOPED.has(a[0]) ? fbDoc(db, ...calBase(), ...a) : fbDoc(d, ...a); }
@@ -543,7 +554,7 @@ const short = (d) => fmt(d, { day: "numeric", month: "short" });
 const longDate = (d) => cap(fmt(d, { weekday: "long", day: "numeric", month: "long", year: "numeric" }));
 const ms = (t) => (t && t.toMillis ? t.toMillis() : typeof t === "number" ? t : Date.now());
 const groupBy = (list) => list.reduce((m, e) => ((m[e.date] ||= []).push(e), m), {});
-const byDay = (a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || "") || a.title.localeCompare(b.title);
+const byDay = (a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || "") || (a.cvvId ? 1 : 0) - (b.cvvId ? 1 : 0) || a.title.localeCompare(b.title);
 // Verifiche e interrogazioni per prime (l'ordine cronologico resta quello di partenza).
 const timeRange = (e) => (e.time ? (e.endTime ? `${e.time}–${e.endTime}` : e.time) : "");
 const dateRange = (e) => (e.endDate && e.endDate > e.date ? `${short(e.date)} – ${short(e.endDate)}` : "");
@@ -688,13 +699,13 @@ if (configured && !loadError) {
 }
 
 /* ================= stato ================= */
-const VIEWS = ["home", "cal", "notices", "account", "class", "other", "admin", "orario"];
+const VIEWS = ["home", "cal", "notices", "account", "class", "other", "admin", "orario", "bacheca"];
 const REP_VIEWS = ["class", "other", "admin"];
 const S = {
   user: null, role: "student", name: "", hasProfile: false, pRole: "student", cid: null, mems: [], memsReady: false, cals: [], calDocs: {}, ccodes: [], mainName: "", pendingOpen: null, hubCfg: {},
   events: [], subjects: [], anns: [], log: [], info: [], openList: "", shares: [], openShare: "", range: null, users: [], codes: [], scodes: [], trash: [], cfg: {}, authReady: false,
   view: "home", cal: "month", cursor: todayStr(), selected: todayStr(),
-  filters: { subject: "", type: "", q: "", past: false }, ntab: "ann",
+  filters: { subject: "", type: "", q: "", past: false, origin: "" }, ntab: "ann", evAll: [], pend: [], nb: [], nbq: "", nbOpen: "", nbErr: "", cvvSync: null, csv: [],
   loaded: { events: false, subjects: false }, error: "", setup: false,
   evStud: {}, evLab: {}, absences: [], absErr: "", atab: "gen", abs: null,
 };
@@ -767,7 +778,7 @@ function ask(title, text, okLabel = "Elimina") {
 function evRow(e, side = "time") {
   const s = subj(e.subjectId), t = TYPES[e.type] || TYPES.altro;
   const right = side === "date" ? `${esc(dateRange(e) || short(e.date))}<small>${rel(e.date)}</small>` : esc(timeRange(e));
-  return `<div class="ev ${t.strong ? "strong" : ""}" style="--c:${s.color}" role="button" tabindex="0" data-action="open" data-id="${e.id}" ${isRep() && !e.endDate ? 'draggable="true" data-drag' : ""}>
+  return `<div class="ev ${t.strong ? "strong" : ""} ${e.cvvId ? "cvv" : ""}" style="--c:${s.color}" role="button" tabindex="0" data-action="open" data-id="${e.id}" ${isRep() && !e.endDate ? 'draggable="true" data-drag' : ""}>
     <span class="bar"></span>
     <span class="ev-main"><span class="ev-title">${ic(t.icon, 16)}<span>${esc(fullTitle(e))}</span></span>
     <span class="ev-meta">${esc(s.name)} · ${t.label}${e.time ? ` · ${esc(timeRange(e))}` : ""}${e.endDate ? ` · ${esc(dateRange(e))}` : ""}</span></span>
@@ -775,7 +786,7 @@ function evRow(e, side = "time") {
 }
 const chip = (e) => {
   const s = subj(e.subjectId), t = TYPES[e.type] || TYPES.altro;
-  return `<div class="chip ${t.strong ? "strong" : ""}" style="--c:${s.color}" role="button" tabindex="0" data-action="open" data-id="${e.id}" ${isRep() && !e.endDate ? 'draggable="true" data-drag' : ""}>${ic(t.icon, 12)}<span>${esc(fullTitle(e))}</span></div>`;
+  return `<div class="chip ${t.strong ? "strong" : ""} ${e.cvvId ? "cvv" : ""}" style="--c:${s.color}" role="button" tabindex="0" data-action="open" data-id="${e.id}" ${isRep() && !e.endDate ? 'draggable="true" data-drag' : ""}>${ic(t.icon, 12)}<span>${esc(fullTitle(e))}</span></div>`;
 };
 const empty = (icon, text) => `<div class="empty">${ic(icon, 28)}<p>${esc(text)}</p></div>`;
 
@@ -877,7 +888,7 @@ function viewHome() {
   const today = pubEvents().filter((e) => occurs(e, t)).sort(byDay);
   const upcoming = pubEvents().filter((e) => e.date > t).sort(byDay).slice(0, 8);
   const next = pubEvents().filter((e) => e.date >= t && TYPES[e.type]?.strong).sort(byDay)[0];
-  const imp = S.anns.find((a) => a.important && Date.now() - ms(a.createdAt) < 14 * 864e5);
+  const imp = S.anns.find((a) => !a.cvvId && a.important && Date.now() - ms(a.createdAt) < 14 * 864e5);
   const first = S.name ? firstName(S.name) : "";
 
   let nextCard;
@@ -899,7 +910,9 @@ function viewHome() {
     <div class="hstats"><span>Oggi: ${today.length ? today.length + (today.length === 1 ? " impegno" : " impegni") : "nessun impegno"}</span><span>Prossimi 7 giorni: ${weekN}</span></div></section>
   ${imp ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Comunicazione importante</span><h3>${esc(imp.title)}</h3>${imp.body ? `<p>${esc(imp.body)}</p>` : ""}</div></section>` : ""}
   ${isAdmin() && pubEvents().some((e) => occurs(e, addDays(t, 1))) ? `<section class="card banner">${ic("clock", 20)}<div><span class="eyebrow">Domani</span>${pubEvents().filter((e) => occurs(e, addDays(t, 1))).sort(strongFirst).map((e) => `<p><b>${esc(fullTitle(e))}</b> · ${esc(subj(e.subjectId).name)}${e.time ? " · " + esc(timeRange(e)) : ""}</p>`).join("")}</div></section>` : ""}
+  ${pendingCard(true)}
   ${shareCards()}
+  ${bachecaShortcut()}
   <div class="grid2"><div>
     ${nextCard}
     ${loadCard()}
@@ -931,6 +944,7 @@ function viewCalendar() {
   <div class="filters">
     <div class="qwrap"><input id="q" type="search" placeholder="Cerca eventi, argomenti, materie…" value="${esc(f.q)}" autocomplete="off" ${isAdmin() ? 'list="qnames"' : ""}>${isAdmin() ? `<datalist id="qnames">${roster().map((n) => `<option value="${esc(n)}"></option>`).join("")}</datalist>` : ""}<button type="button" id="qclear" class="qx" data-action="clearq" aria-label="Cancella ricerca" ${f.q ? "" : "hidden"}>${ic("x", 16)}</button></div>
     <select id="fsub" aria-label="Filtra per materia"><option value="">Tutte le materie</option>${S.subjects.map((s) => `<option value="${s.id}" ${f.subject === s.id ? "selected" : ""}>${esc(s.name)}</option>`).join("")}</select>
+    <select id="forigin" aria-label="Filtra per origine"><option value="">Tutte le origini</option><option value="cvv" ${f.origin === "cvv" ? "selected" : ""}>Solo ClasseViva</option><option value="own" ${f.origin === "own" ? "selected" : ""}>Solo inseriti da noi</option></select>
     <select id="ftype" aria-label="Filtra per tipologia"><option value="">Tutte le tipologie</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${f.type === k ? "selected" : ""}>${v.label}</option>`).join("")}</select>
   </div>
   <div id="calbody">${calBody()}</div>
@@ -941,10 +955,12 @@ function viewCalendar() {
 // compaiono solo cercando il nome di una di quelle persone, e solo se non sono già passati.
 const pubEvents = () => S.events.filter((e) => !studsOf(e.id).length);
 function filtered() {
-  const { subject, type, q } = S.filters, needle = q.trim().toLowerCase(), t = todayStr();
+  const { subject, type, q, origin } = S.filters, needle = q.trim().toLowerCase(), t = todayStr();
   return S.events.filter((e) => {
     if (subject && e.subjectId !== subject) return false;
     if (type && e.type !== type) return false;
+    if (origin === "cvv" && !e.cvvId) return false;
+    if (origin === "own" && e.cvvId) return false;
     const names = studsOf(e.id);
     if (!needle) return !names.length;
     if (lastDay(e) < t) return false;
@@ -1007,7 +1023,7 @@ function agendaView(list) {
 
 function viewNotices() {
   const tab = S.ntab;
-  const anns = S.anns.map((a) => `<article class="card ann ${a.important ? "imp" : ""}">
+  const anns = S.anns.filter((a) => !a.cvvId).map((a) => `<article class="card ann ${a.important ? "imp" : ""} ${a.cvvId ? "cvv" : ""}">
     <div class="card-h"><span class="eyebrow">${a.important ? "Importante · " : ""}${ago(ms(a.createdAt))}${a.userName ? ` · ${esc(a.userName)}` : ""}</span>
     ${isRep() ? `<button class="icon-btn sm" data-action="delann" data-id="${a.id}" aria-label="Elimina">${ic("trash", 16)}</button>` : ""}</div>
     <h3>${esc(a.title)}</h3>${a.body ? `<p class="pre">${esc(a.body)}</p>` : ""}</article>`).join("");
@@ -1145,6 +1161,7 @@ function viewOther() {
   return `<div class="page-h"><h1>Altro</h1></div>
   <section class="card"><div class="list-actions">
     <button class="btn" data-action="nav" data-view="notices">${ic("msg", 16)} Archivio comunicazioni</button>
+    <button class="btn" data-action="nav" data-view="bacheca">${ic("book", 16)} Bacheca ClasseViva</button>
     <button class="btn" data-action="gotolog">${ic("clock", 16)} Storico modifiche</button>
     <button class="btn" data-action="nav" data-view="account">${ic("user", 16)} Impostazioni e account</button>
     ${isAdmin() ? `<button class="btn primary" data-action="nav" data-view="admin">${ic("star", 16)} Pannello amministratore</button>` : ""}</div></section>`;
@@ -1436,7 +1453,7 @@ function viewAdmin() {
   <div class="list-actions" style="margin:-4px 0 12px"><button class="btn sm" data-action="aall" data-v="1">Espandi tutto</button><button class="btn sm" data-action="aall" data-v="0">Comprimi tutto</button></div>
   ${S.cid !== "main" ? `<p class="muted small" style="margin:-6px 0 12px">Calendario: <b>${esc(cls())}</b></p>` : ""}<p class="muted small" style="margin:-6px 0 12px;overflow-wrap:anywhere">ID account: <code>${esc(me || "")}</code> (in Firebase: Firestore → users → questo ID, il campo role deve essere “admin”)</p>
   ${asec("Panoramica", `<div class="stats" style="grid-template-columns:repeat(2,1fr)">
-    <div class="stat"><b>${S.events.length}</b><span>eventi (${past} passati)</span></div><div class="stat"><b>${S.anns.length}</b><span>comunicazioni</span></div>
+    <div class="stat"><b>${S.events.length}</b><span>eventi (${past} passati)</span></div><div class="stat"><b>${S.anns.filter((a) => !a.cvvId).length}</b><span>comunicazioni</span></div>
     <div class="stat"><b>${S.users.filter((u) => u.role !== "student").length}</b><span>con permessi di modifica</span></div><div class="stat"><b>${S.users.length}</b><span>accessi registrati</span></div></div>`)}
   ${asec("Vedi il sito come…", `<div class="vaopts">${[["student", "Studente", "Solo consultazione", "user"], ["rep", "Rappresentante", "Può modificare", "edit"]].map(([k, l, d, i]) => `<button type="button" class="vaopt" data-action="viewas" data-v="${k}"><span class="vai">${ic(i, 20)}</span><span class="vat"><b>${l}</b><small>${d}</small></span><span class="vag">${ic("right", 16)}</span></button>`).join("")}</div>`, "Guarda il sito con gli occhi di uno studente o di un rappresentante. Per tornare admin usa il pulsante che compare in basso.")}
   ${asec("Chi è entrato", presence, "Confronto tra l'elenco della classe e i nomi scritti all'ingresso (l'ordine di nome e cognome non conta).")}
@@ -1454,6 +1471,7 @@ function viewAdmin() {
     <label>Avviso fisso per tutta la classe (vuoto = nessuno)<textarea name="banner" rows="2" maxlength="300">${esc(cfg.banner || "")}</textarea></label>
     <label class="check"><input type="checkbox" name="readOnly" ${cfg.readOnly ? "checked" : ""}> Sola lettura: i rappresentanti non possono modificare</label>
     <div class="sheet-f" style="margin-top:0"><button class="btn primary" type="submit">Salva</button></div></form>`)}
+  ${asec("ClasseViva", cvvAdmin(), "Sincronizzazione automatica del registro: pausa, revisione e eventi in attesa.")}
   ${asec("Statistiche (verifiche e interrogazioni)", `${subRows.length ? `<h4 class="pgh">Per materia</h4>${subRows.map(([id, n]) => bar(subj(id).name, n, mx, subj(id).color)).join("")}<h4 class="pgh">Per mese</h4>${monRows.map(([k, n]) => bar(cap(fmt(k + "-01", { month: "long", year: "numeric" })), n, mx, "var(--accent)")).join("")}` : '<p class="muted small">Ancora nessun dato.</p>'}`)}
   ${asec("Impegni inviati", S.shares.length ? S.shares.slice().sort((a, b) => tms(b.createdAt) - tms(a.createdAt)).map((sh) => { const names = sh.to.map((id) => S.users.find((u) => u.id === id)?.displayName).filter(Boolean); return `<div class="crow"><div class="grow"><b>${esc(sh.title)}</b><span>a ${names.length ? esc([...new Set(names)].join(", ")) : sh.to.length + " account"} · ${fdt(sh.createdAt)}</span></div><button class="icon-btn sm" data-action="delshare" data-id="${sh.id}" aria-label="Elimina">${ic("trash", 16)}</button></div>`; }).join("") : '<p class="muted small">Nessun invio. Cerca un nome nel Calendario e premi “Invia a…”.</p>')}
   ${asec("Cestino", S.trash.length ? S.trash.map((x) => `<div class="crow"><div class="grow"><b>${esc(x.title)}</b><span>era previsto il ${short(x.date)} · eliminato ${ago(tms(x.deletedAt) || Date.now())}</span></div><button class="btn sm" data-action="restoretrash" data-id="${x.id}">Ripristina</button></div>`).join("") + `<button class="btn sm" style="margin-top:10px" data-action="emptytrash">Svuota cestino</button>` : '<p class="muted small">Vuoto. Gli eventi eliminati restano qui per 30 giorni.</p>', "")}
@@ -1507,7 +1525,7 @@ function repArea() {
   const soon = S.events.filter((e) => e.date >= t && e.date <= week).length;
   return `<section class="card"><div class="card-h"><h3>Area rappresentanti</h3></div>
     <div class="stats"><div class="stat"><b>${S.events.length}</b><span>eventi totali</span></div><div class="stat"><b>${soon}</b><span>nei prossimi 7 giorni</span></div><div class="stat"><b>${tests}</b><span>verifiche e interrogazioni</span></div></div>
-    <div class="list-actions" style="margin:0 0 18px"><button class="btn primary" data-action="new">${ic("plus", 16)} Nuovo evento</button><button class="btn" data-action="newann">${ic("bell", 16)} Nuova comunicazione</button><button class="btn" data-action="impopen">${ic("download", 16)} Importa da Google Calendar</button></div>
+    <div class="list-actions" style="margin:0 0 18px"><button class="btn primary" data-action="new">${ic("plus", 16)} Nuovo evento</button><button class="btn" data-action="newann">${ic("bell", 16)} Nuova comunicazione</button><button class="btn" data-action="impopen">${ic("download", 16)} Importa da Google Calendar</button><button class="btn" data-action="csvopen">${ic("download", 16)} Importa CSV ClasseViva</button></div>
     <h3 style="margin-bottom:10px">Materie</h3>
     ${S.subjects.map((s) => `<div class="subj-row" data-sid="${s.id}"><input type="color" value="${esc(s.color)}" data-sf="color" aria-label="Colore"><input data-sf="name" value="${esc(s.name)}" maxlength="60" aria-label="Nome"><input class="abbr" data-sf="abbr" value="${esc(s.abbr || "")}" maxlength="8" placeholder="Abbr." aria-label="Abbreviazione"><button class="icon-btn" data-action="delsubj" data-id="${s.id}" aria-label="Elimina materia">${ic("trash", 17)}</button></div>`).join("")}
     <div class="list-actions" style="margin-top:6px"><button class="btn sm" data-action="addsubj">${ic("plus", 15)} Aggiungi materia</button></div>
@@ -1517,7 +1535,7 @@ function repArea() {
 /* ================= render ================= */
 const unseen = () => {
   const seen = +localStorage.getItem(seenKey()) || 0, me = S.user?.uid;
-  return S.log.filter((l) => ms(l.at) > seen && l.userId !== me).length + S.anns.filter((a) => ms(a.createdAt) > seen && a.createdBy !== me).length;
+  return S.log.filter((l) => ms(l.at) > seen && l.userId !== me).length + S.anns.filter((a) => !a.cvvId && ms(a.createdAt) > seen && a.createdBy !== me).length;
 };
 const ROLE_LBL = { admin: "Amministratore", rep: "Rappresentante", student: "Studente", blocked: "Accesso bloccato" };
 function hubItems() {
@@ -1668,8 +1686,8 @@ function renderChrome() {
     <button class="icon-btn" data-action="toggletheme" aria-label="Cambia tema">${ic(dark ? "sun" : "moon", 20)}</button>
     <button class="avatar" data-action="nav" data-view="account" aria-label="Account">${S.user && initials ? esc(initials) : ic("user", 17)}</button>`;
   const n = S.view === "notices" ? 0 : unseen();
-  $("#tabs").innerHTML = (isRep() ? [["cal", "Calendario", "cal"], ["notices", "Comunicazioni", "msg"], ["class", "Classe", "users"], ["other", "Altro", "grid4"]] : [["home", "Home", "home"], ["cal", "Calendario", "cal"], ["notices", "Avvisi", "bell"], ["account", "Account", "user"]])
-    .map(([v, l, i]) => `<button class="${S.view === v || (isRep() && v === "other" && (S.view === "account" || S.view === "admin")) || (isRep() && v === "cal" && S.view === "home") ? "on" : ""}" data-action="nav" data-view="${v}">${ic(i, 22)}<span>${l}</span>${v === "notices" && n ? `<span class="badge">${n > 9 ? "9+" : n}</span>` : ""}</button>`)
+  $("#tabs").innerHTML = (isRep() ? [["cal", "Calendario", "cal"], ["notices", "Comunicazioni", "msg"], ["bacheca", "Bacheca", "book"], ["class", "Classe", "users"], ["other", "Altro", "grid4"]] : [["home", "Home", "home"], ["cal", "Calendario", "cal"], ["notices", "Avvisi", "bell"], ["bacheca", "Bacheca", "book"], ["account", "Account", "user"]])
+    .map(([v, l, i]) => `<button class="${S.view === v || (isRep() && v === "other" && (S.view === "account" || S.view === "admin")) || (isRep() && v === "cal" && S.view === "home") ? "on" : ""}" data-action="nav" data-view="${v}">${ic(i, 22)}<span>${l}</span>${v === "notices" && n ? `<span class="badge">${n > 9 ? "9+" : n}</span>` : ""}${v === "bacheca" && nbUnread() ? `<span class="badge">${nbUnread() > 9 ? "9+" : nbUnread()}</span>` : ""}</button>`)
     .join("");
 }
 
@@ -1713,7 +1731,7 @@ function renderInner() {
   const vw = (REP_VIEWS.includes(S.view) && !isRep()) || (S.view === "admin" && !isAdmin()) ? "home" : S.view;
   const lockBanner = S.cfg.readOnly && (S.role === "rep" || S.role === "admin") ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Modifiche bloccate</span><p>${S.role === "admin" ? "È attiva la “sola lettura”: i rappresentanti non possono modificare nulla." : "L'amministratore ha messo il calendario in sola lettura: per ora non puoi modificare."}</p>${S.role === "admin" ? `<button class="btn sm" data-action="unlock" style="margin-top:8px">Sblocca i rappresentanti</button>` : ""}</div></section>` : "";
   const cfgBanner = lockBanner + (S.cfg.banner ? `<section class="card banner">${ic("bell", 20)}<div><span class="eyebrow">Avviso della classe</span><p>${esc(S.cfg.banner)}</p></div></section>` : "");
-  main.innerHTML = err + cfgBanner + { orario: viewOrario, home: viewHome, cal: viewCalendar, notices: viewNotices, account: viewAccount, class: viewClass, other: viewOther, admin: viewAdmin }[vw]();
+  main.innerHTML = err + cfgBanner + { orario: viewOrario, home: viewHome, cal: viewCalendar, notices: viewNotices, bacheca: viewBacheca, account: viewAccount, class: viewClass, other: viewOther, admin: viewAdmin }[vw]();
   const pickList = $("#absbody .attlist"); if (pickList) pickList.scrollTop = pickTop;
   if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.pos, keep.pos); } catch {} } }
 }
@@ -1733,7 +1751,7 @@ function notifyChange(title, body) {
 let dataUnsubs = [], dataOn = false;
 function stopData() {
   dataUnsubs.forEach((u) => u()); dataUnsubs = []; dataOn = false;
-  S.events = []; S.subjects = []; S.anns = []; S.log = []; S.cfg = {}; S.orario = null; S.evStud = {}; S.evLab = {}; S.loaded.events = S.loaded.subjects = false; applyCfg();
+  S.events = []; S.evAll = []; S.pend = []; S.nb = []; S.cvvSync = null; S.subjects = []; S.anns = []; S.log = []; S.cfg = {}; S.orario = null; S.evStud = {}; S.evLab = {}; S.loaded.events = S.loaded.subjects = false; applyCfg();
 }
 function applyCfg() {
   const r = document.documentElement.style, c = S.cfg.accent;
@@ -1756,9 +1774,11 @@ function startData() {
   sub(collection(db, "subjects"), (s) => { S.subjects = mapDocs(s).sort((a, b) => a.name.localeCompare(b.name)); S.loaded.subjects = true; S.error = ""; render(); }, err);
   sub(doc(db, "config", "orario"), (d) => { S.orario = d.exists() ? d.data() : null; render(); }, () => {});
   let firstE = true;
-  sub(query(collection(db, "events"), orderBy("date")), (s) => { S.events = mapDocs(s); S.loaded.events = true; render(); if (firstE) { firstE = false; remindTomorrow(); } }, err);
+  sub(query(collection(db, "events"), orderBy("date")), (s) => { S.evAll = mapDocs(s); S.events = S.evAll.filter((e) => e.status !== "pending"); S.pend = S.evAll.filter((e) => e.status === "pending").sort(byDay); S.loaded.events = true; render(); if (firstE) { firstE = false; remindTomorrow(); } }, err);
   sub(collection(db, "eventStudents"), (s) => { S.evStud = Object.fromEntries(s.docs.map((d) => [d.id, d.data().names || []])); S.evLab = Object.fromEntries(s.docs.map((d) => [d.id, d.data().label || ""])); render(); }, () => { S.evStud = {}; S.evLab = {}; });
   sub(doc(db, "config", "site"), (d) => { S.cfg = d.exists() ? d.data() : {}; applyCfg(); render(); }, () => {});
+  sub(doc(db, "config", "cvvSync"), (d) => { S.cvvSync = d.exists() ? d.data() : null; render(); }, () => {});
+  sub(query(collection(db, "noticeboard"), orderBy("date", "desc"), limit(200)), (s) => { S.nb = mapDocs(s); S.nbErr = ""; render(); }, (e) => { S.nb = []; S.nbErr = e.code === "permission-denied" ? "Bacheca non disponibile: aggiorna le regole di Firestore." : e.message; render(); });
   let firstA = true;
   sub(query(collection(db, "announcements"), orderBy("createdAt", "desc"), limit(100)), (s) => {
     if (!firstA && !s.metadata.fromCache) s.docChanges().forEach((c) => {
@@ -1904,12 +1924,12 @@ function diffEvents(o, n) {
   return d;
 }
 async function saveEvent(id, data) {
-  const old = id ? S.events.find((x) => x.id === id) : null;
+  const old = id ? (S.events.find((x) => x.id === id) || S.pend.find((x) => x.id === id)) : null;
   const ref = id ? doc(db, "events", id) : doc(collection(db, "events"));
   const diff = old ? diffEvents(old, data) : {};
   if (old && !Object.keys(diff).length) return ref.id;
   const batch = writeBatch(db), now = serverTimestamp();
-  if (old) batch.update(ref, { ...data, updatedAt: now });
+  if (old) batch.update(ref, { ...data, ...(old.cvvId ? { cvvLocked: true } : {}), updatedAt: now });
   else batch.set(ref, { ...data, createdBy: S.user.uid, createdAt: now, updatedAt: now });
   batch.set(doc(collection(db, "changelog")), { byAdmin: isAdmin(),
     eventId: ref.id, title: data.title, type: data.type, subjectId: data.subjectId || "", date: data.date,
@@ -1923,7 +1943,7 @@ async function deleteEvent(id) {
   if (!e) return;
   const batch = writeBatch(db);
   batch.delete(doc(db, "events", id));
-  batch.set(doc(db, "trash", id), { ...evData(e), deletedAt: serverTimestamp(), deletedBy: S.user.uid });
+  batch.set(doc(db, "trash", id), { ...evData(e), ...(e.cvvId ? { cvvId: e.cvvId } : {}), deletedAt: serverTimestamp(), deletedBy: S.user.uid });
   batch.set(doc(collection(db, "changelog")), { byAdmin: isAdmin(),
     eventId: id, title: e.title, type: e.type, subjectId: e.subjectId || "", date: e.date,
     action: "deleted", details: {}, userId: S.user.uid, userName: S.name, at: serverTimestamp(),
@@ -1934,7 +1954,7 @@ async function restoreTrash(id) {
   const t = S.trash.find((x) => x.id === id);
   if (!t) return;
   const b = writeBatch(db), now = serverTimestamp();
-  b.set(doc(db, "events", id), { ...evData(t), createdBy: S.user.uid, createdAt: now, updatedAt: now });
+  b.set(doc(db, "events", id), { ...evData(t), ...(t.cvvId ? { cvvId: t.cvvId, status: "approved" } : {}), createdBy: S.user.uid, createdAt: now, updatedAt: now });
   b.delete(doc(db, "trash", id));
   b.set(doc(collection(db, "changelog")), { byAdmin: isAdmin(), eventId: id, title: t.title, type: t.type, subjectId: t.subjectId || "", date: t.date, action: "created", details: {}, userId: S.user.uid, userName: S.name, at: now });
   await b.commit();
@@ -1951,13 +1971,13 @@ async function moveEvent(id, date, canUndo = true) {
 
 /* ================= modali ================= */
 function eventDetail(id) {
-  const e = S.events.find((x) => x.id === id);
+  const e = S.events.find((x) => x.id === id) || (isAdmin() ? S.pend.find((x) => x.id === id) : null);
   if (!e) return;
   const s = subj(e.subjectId), t = TYPES[e.type] || TYPES.altro;
   const block = (title, v) => (v && v.trim() ? `<section><h4>${title}</h4><p class="pre">${esc(v)}</p></section>` : "");
   const links = (e.links || []).filter((l) => /^https?:\/\//i.test(l.url));
   openModal(`<div class="detail" style="--c:${s.color}">
-    <div class="sheet-h"><span class="tag"><i></i>${esc(s.name)}</span><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
+    <div class="sheet-h"><span class="tag"><i></i>${esc(s.name)}</span>${e.cvvId ? '<span class="cvvtag">ClasseViva</span>' : ""}<button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
     <h2>${esc(evNames(e) && hasOwnTitle(e) ? e.title : fullTitle(e))}</h2>${evNames(e) && hasOwnTitle(e) ? `<p class="ev-who">${esc(evNames(e))}</p>` : ""}<p class="meta">${ic(t.icon, 16)} ${t.label}</p>
     <div class="facts"><div>${ic("cal", 16)} ${e.endDate ? `Da ${longDate(e.date)}<br>a ${longDate(e.endDate)}` : longDate(e.date)}</div>${e.time ? `<div>${ic("clock", 16)} ${esc(timeRange(e))}</div>` : ""}<div>${e.endDate && e.date <= todayStr() && e.endDate >= todayStr() ? "In corso" : rel(e.date)}</div></div>
     ${block("Descrizione", e.description)}${block("Argomenti da preparare", e.topics)}${block("Note", e.notes)}
@@ -2476,6 +2496,181 @@ function impChange(t) {
   else r[t.dataset.imp] = t.value;
 }
 
+
+/* ================= ClasseViva: bacheca, coda di approvazione, pausa, CSV ================= */
+const nbKey = () => "nbread-" + (S.cid || "main");
+const nbReadSet = () => { try { return new Set(JSON.parse(localStorage.getItem(nbKey()) || "[]")); } catch { return new Set(); } };
+const nbMark = (id) => { try { const r = nbReadSet(); r.add(id); localStorage.setItem(nbKey(), JSON.stringify([...r].slice(-600))); } catch {} };
+const nbAll = () => {
+  const have = new Set(S.nb.map((n) => n.cvvId).filter(Boolean));
+  const old = S.anns.filter((a) => a.cvvId && !have.has(a.cvvId)).map((a) => ({ id: "a_" + a.id, _ann: a.id, cvvId: a.cvvId, title: a.title, body: a.body || "", category: "Circolari", important: !!a.important, attachments: [], date: a.date || (ms(a.createdAt) ? iso(new Date(ms(a.createdAt))) : "") }));
+  return [...S.nb, ...old].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+};
+const nbUnread = () => { const r = nbReadSet(); return nbAll().filter((n) => !r.has(n.id)).length; };
+const nbMatch = (n, q) => !q || norm([n.title, n.body, n.category, ...(n.attachments || []).map((a) => a.name)].join(" ")).includes(norm(q));
+function nbCard(n, read) {
+  const open = S.nbOpen === n.id, unread = !read.has(n.id);
+  const atts = (n.attachments || []).filter((a) => /^https?:\/\//i.test(a.url || ""));
+  return `<article class="card cvv nbcard ${unread ? "unread" : ""}" data-action="nbtoggle" data-id="${n.id}">
+    <div class="nbh"><div><span class="eyebrow">${n.important ? "Importante · " : ""}${esc(n.category || "Circolare")}${n.date ? " · " + esc(short(n.date)) : ""}</span><h3>${esc(n.title)}</h3></div>
+    ${unread ? '<span class="nbnew">Nuovo</span>' : ""}${isAdmin() ? `<button class="icon-btn sm" data-action="nbdel" data-id="${n.id}" aria-label="Elimina">${ic("trash", 16)}</button>` : ""}</div>
+    ${open ? (n.body ? `<p class="pre">${esc(n.body)}</p>` : '<p class="muted small">Nessun testo: apri gli allegati.</p>') : (n.body ? `<p class="nbsnip">${esc(n.body)}</p>` : "")}
+    ${atts.length ? `<div class="nbatt">${atts.map((a) => `<a class="linkchip" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer" data-stop>${ic("download", 14)}${esc(a.name || "Allegato")}</a>`).join("")}</div>` : ""}</article>`;
+}
+function nbList() {
+  const read = nbReadSet(), list = nbAll().filter((n) => nbMatch(n, S.nbq));
+  return list.length ? list.map((n) => nbCard(n, read)).join("") : empty("book", S.nbErr || (S.nbq ? "Nessun comunicato corrisponde alla ricerca." : "La bacheca è vuota."));
+}
+function viewBacheca() {
+  const u = nbUnread();
+  return `<div class="page-h"><h1>Bacheca</h1>${u ? `<button class="btn sm" data-action="nbreadall">Segna tutto come letto (${u})</button>` : ""}</div>
+  <p class="muted small" style="margin:-8px 0 12px">Circolari e comunicati del registro ClasseViva, con gli allegati.</p>
+  <div class="qwrap" style="margin-bottom:14px"><input id="nbq" type="search" placeholder="Cerca per parola chiave…" value="${esc(S.nbq)}" autocomplete="off"></div>
+  <div id="nblist">${nbList()}</div>`;
+}
+function bachecaShortcut() {
+  if (!nbAll().length) return "";
+  const u = nbUnread();
+  return `<section class="card cvv" role="button" tabindex="0" data-action="nav" data-view="bacheca" style="cursor:pointer"><div class="card-h"><div><span class="eyebrow">Bacheca ClasseViva</span><h3 style="margin:2px 0 0">${u ? `${u} comunicat${u === 1 ? "o" : "i"} non lett${u === 1 ? "o" : "i"}` : "Circolari e allegati"}</h3></div>${ic("book", 22)}</div>
+    <p class="muted small" style="margin:4px 0 0">${u ? esc(nbAll().find((n) => !nbReadSet().has(n.id))?.title || "") : "Tutto letto. Tocca per rivedere o cercare."}</p></section>`;
+}
+function pendRow(e) {
+  const s = subj(e.subjectId), t = TYPES[e.type] || TYPES.altro, who = (S.evLab[e.id] || "");
+  return `<div class="card pendcard" style="--c:${s.color};margin-bottom:10px"><span class="eyebrow">${esc(t.label)} · ${esc(s.name)} · ${esc(dateRange(e) || short(e.date))}${e.time ? " · " + esc(timeRange(e)) : ""}</span>
+    <h3 style="margin:2px 0 4px">${esc(fullTitle({ ...e }) || e.title)}</h3>${who ? `<p class="muted small" style="margin:0">Studenti: ${esc(who)}</p>` : ""}
+    ${e.description ? `<p class="pre muted small" style="margin:6px 0 0;max-height:7.5em;overflow:auto">${esc(e.description)}</p>` : ""}
+    <div class="pact"><button class="btn sm primary" data-action="evapprove" data-id="${e.id}">${ic("check", 15)} Approva</button><button class="btn sm danger" data-action="evdiscard" data-id="${e.id}">${ic("trash", 15)} Scarta</button><button class="btn sm" data-action="open" data-id="${e.id}">Dettagli</button></div></div>`;
+}
+function pendingCard(home) {
+  if (!isAdmin() || !S.pend.length) return "";
+  const n = S.pend.length;
+  return `<section class="card banner" style="border:2px solid #dc2626;display:block"><div class="card-h"><div><span class="eyebrow" style="color:#dc2626">Da approvare da ClasseViva</span><h3 style="margin:2px 0 0">${n} event${n === 1 ? "o" : "i"} in attesa</h3></div></div>
+    <p class="muted small" style="margin:4px 0 10px">Gli studenti e i rappresentanti non li vedono finché non li approvi.</p>
+    ${S.pend.slice(0, home ? 5 : 200).map(pendRow).join("")}
+    ${home && n > 5 ? `<p class="muted small">…e altri ${n - 5} nel pannello amministratore.</p>` : ""}
+    <div class="list-actions"><button class="btn sm primary" data-action="evapproveall">Approva tutti (${n})</button>${home ? `<button class="btn sm" data-action="nav" data-view="admin">Apri il pannello</button>` : ""}</div></section>`;
+}
+function cvvAdmin() {
+  const paused = !!S.cfg.cvvSyncPaused, rev = S.cfg.cvvReviewMode !== false, ls = S.cvvSync?.lastSync;
+  return `<div class="cvvbar"><span class="cvvstate ${paused ? "off" : ""}"><i></i>${paused ? "Sincronizzazione in pausa" : "Sincronizzazione attiva"}</span>
+    <button class="btn sm ${paused ? "primary" : ""}" data-action="cvvpause" data-v="${paused ? "0" : "1"}">${paused ? "Riprendi" : "Metti in pausa"}</button></div>
+    <p class="muted small" style="margin:0 0 10px">Ultima sincronizzazione: <b>${ls ? fdt(ls) : "mai (o non ancora registrata)"}</b>${S.cvvSync ? ` · +${S.cvvSync.lastAddedEvents ?? 0} eventi, +${S.cvvSync.lastAddedNotices ?? 0} circolari` : ""}</p>
+    <label class="check"><input type="checkbox" data-action="cvvreview" ${rev ? "checked" : ""}> Metti i nuovi eventi di ClasseViva in revisione</label>
+    <p class="muted small" style="margin:6px 0 12px">Se attivo, i nuovi eventi restano nascosti finché non li approvi.</p>
+    ${S.pend.length ? `<h4 class="pgh">Da approvare (${S.pend.length})</h4>${S.pend.map(pendRow).join("")}<div class="list-actions"><button class="btn sm primary" data-action="evapproveall">Approva tutti</button></div>` : '<p class="muted small">Nessun evento in attesa di approvazione.</p>'}`;
+}
+async function approveEvents(list) {
+  if (!isAdmin() || !list.length) return;
+  for (let i = 0; i < list.length; i += 200) {
+    const b = writeBatch(db), now = serverTimestamp();
+    list.slice(i, i + 200).forEach((e) => {
+      b.update(doc(db, "events", e.id), { status: "approved", updatedAt: now });
+      b.set(doc(collection(db, "changelog")), { byAdmin: false, eventId: e.id, title: e.title, type: e.type, subjectId: e.subjectId || "", date: e.date, action: "created", details: {}, userId: S.user.uid, userName: "ClasseViva", at: now });
+    });
+    await b.commit();
+  }
+}
+async function discardEvent(e) {
+  if (!isAdmin()) return;
+  const b = writeBatch(db);
+  b.delete(doc(db, "events", e.id));
+  b.set(doc(db, "trash", e.id), { ...evData(e), ...(e.cvvId ? { cvvId: e.cvvId } : {}), deletedAt: serverTimestamp(), deletedBy: S.user.uid });
+  if (S.evStud[e.id]) b.delete(doc(db, "eventStudents", e.id));
+  await b.commit();
+}
+
+/* --- importazione CSV esportato dal registro web --- */
+function csvParse(text) {
+  text = text.replace(/^﻿/, "");
+  const first = text.split(/\r?\n/, 1)[0] || "", d = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : ",";
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === d) { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(cur); cur = ""; if (row.some((x) => x.trim())) rows.push(row); row = []; }
+    else cur += c;
+  }
+  row.push(cur); if (row.some((x) => x.trim())) rows.push(row);
+  return rows;
+}
+function csvDate(v) {
+  v = String(v || "").trim(); if (!v) return null;
+  let m = v.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+  if (m) return { date: `${m[1]}-${m[2]}-${m[3]}`, time: m[4] ? `${m[4]}:${m[5]}` : "" };
+  m = v.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T]+(\d{1,2}):(\d{2}))?/);
+  if (m) return { date: `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`, time: m[4] ? `${pad(+m[4])}:${m[5]}` : "" };
+  return null;
+}
+const CSV_PART = new Set(["de", "di", "del", "della", "dello", "dei", "degli", "delle", "da", "dal", "dalla", "la", "lo", "li", "le", "van", "von", "el", "al", "san", "santa"]);
+// Soprannomi usati nelle note di ClasseViva -> nome dell'elenco classe (tutto minuscolo, senza accenti)
+const CVV_ALIASES = { ash: "arianna" };
+function csvStudents(text) {
+  const t = norm(text), out = [];
+  for (const full of roster()) {
+    const toks = full.split(/[\s,']+/).filter((w) => w.length >= 3 && !CSV_PART.has(w.toLowerCase())).map(norm);
+    if (toks.some((k) => new RegExp("\\b" + reEsc(k) + "\\b").test(t))) out.push(full);
+  }
+  for (const [nick, target] of Object.entries(CVV_ALIASES)) {
+    if (new RegExp("\\b" + reEsc(nick) + "\\b").test(t)) for (const full of roster()) if (full.split(/[\s,']+/).map(norm).includes(target)) out.push(full);
+  }
+  return [...new Set(out)].sort(byName);
+}
+function csvClean(title, names) {
+  let c = title;
+  for (const nick of Object.keys(CVV_ALIASES)) c = c.replace(new RegExp("\\b" + reEsc(nick) + "\\b", "gi"), "");
+  for (const full of names) for (const p of full.split(/[\s,']+/)) if (p.length >= 3 && !CSV_PART.has(p.toLowerCase())) c = c.replace(new RegExp("\\b" + reEsc(p) + "\\b", "gi"), "");
+  c = c.replace(/[,:;.\-–—\/()]+/g, " ").replace(/\s+/g, " ").trim();
+  c = c.replace(/(\s(e|ed|con|e poi))+$/i, "").replace(/^((e|ed|con)\s)+/i, "").replace(/\s(e|ed)\s(e|ed)\s/gi, " e ").trim();
+  return c.length < 4 ? "" : c;
+}
+const csvHash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+async function csvLoad(file) {
+  if (!file) return;
+  let text; try { text = await file.text(); } catch { toast("Impossibile leggere il file."); return; }
+  const rows = csvParse(text);
+  if (rows.length < 2) { toast("Il file CSV è vuoto."); return; }
+  const head = rows[0].map((h) => norm(h).trim()), col = (re) => head.findIndex((h) => re.test(h));
+  const ix = { tipo: col(/^tipo/), start: col(/start|inizio/), end: col(/end|fine/), all: col(/allday|tutto/), note: col(/^note|descr/), autore: col(/autore/), materia: col(/materia/) };
+  if (ix.start < 0) { toast("Non trovo la colonna della data (Data common.start). È il CSV giusto?"); return; }
+  const g = (r, i) => (i >= 0 ? String(r[i] || "").trim() : "");
+  const seen = new Set(S.evAll.map((e) => e.cvvId).filter(Boolean)), exist = new Set(S.evAll.map((e) => e.date + "|" + norm(e.title)));
+  S.csv = [];
+  for (const r of rows.slice(1)) {
+    const st = csvDate(g(r, ix.start)); if (!st) continue;
+    const en = csvDate(g(r, ix.end)), allDay = /^(true|vero|si|sì|1|yes)$/i.test(g(r, ix.all));
+    const note = g(r, ix.note), tipo = g(r, ix.tipo), mat = g(r, ix.materia), autore = g(r, ix.autore);
+    const type = guessType(`${tipo} ${note}`), subjectId = guessSubject(`${mat} ${note}`);
+    const names = csvStudents(`${mat} ${note}`);
+    const lines = note.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    let title = (lines[0] || mat || tipo || "Impegno ClasseViva").slice(0, 140);
+    if (names.length) title = csvClean(title, names) || TYPES[type].label;
+    let time = allDay ? "" : st.time, endTime = "", endDate = "";
+    if (en && !allDay) { if (en.date === st.date && en.time > st.time) endTime = en.time; else if (en.date > st.date) endDate = en.date; }
+    else if (en && allDay && diffDays(en.date, st.date) > 1) endDate = addDays(en.date, -1);
+    if (time === "00:00") time = "";
+    const cvvId = "csv_" + csvHash([st.date, st.time, norm(note || title), norm(mat)].join("|"));
+    const dup = seen.has(cvvId) || exist.has(st.date + "|" + norm(title));
+    S.csv.push({ title, type, subjectId, date: st.date, time, endTime, endDate, names, cvvId, dup, on: !dup, description: ((autore ? `Docente: ${autore}\n` : "") + note).slice(0, 4500) });
+  }
+  S.csv.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
+  csvRender();
+}
+function csvBtn() { const b = $('[data-action="csvgo"]'), n = S.csv.filter((r) => r.on).length; if (b) { b.textContent = `Importa ${n} event${n === 1 ? "o" : "i"}`; b.disabled = !n; } }
+function csvRender() {
+  const body = $("#csvbody"); if (!body) return;
+  const subOpts = (sel) => `<option value="">— Nessuna —</option>` + S.subjects.map((s) => `<option value="${s.id}" ${s.id === sel ? "selected" : ""}>${esc(s.name)}</option>`).join("");
+  const typeOpts = (sel) => Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${v.label}</option>`).join("");
+  body.innerHTML = `<p class="muted small">${S.csv.length} eventi nel file${S.csv.some((r) => r.dup) ? " · quelli già presenti sono deselezionati" : ""}${S.csv.some((r) => r.names.length) ? " · i nomi riconosciuti vengono collegati all'evento" : ""}. Controlla materia e tipo, poi importa.</p>
+    <div class="list-actions" style="margin:8px 0"><button class="btn sm" data-action="csvall" data-v="1">Seleziona tutti</button><button class="btn sm" data-action="csvall" data-v="0">Nessuno</button></div>
+    <div class="implist">${S.csv.map((r, i) => `<div class="improw"><input type="checkbox" data-csv="on" data-i="${i}" ${r.on ? "checked" : ""} aria-label="Importa"><div><b>${esc(r.title)}</b><div class="muted small">${esc(dateRange(r) || short(r.date))}${r.time ? " · " + esc(timeRange(r)) : ""}${r.dup ? " · già presente" : ""}${r.names.length ? " · " + esc(titleNames(r.names)) : ""}</div></div>
+      <div class="row2"><select data-csv="subjectId" data-i="${i}" aria-label="Materia">${subOpts(r.subjectId)}</select><select data-csv="type" data-i="${i}" aria-label="Tipologia">${typeOpts(r.type)}</select></div></div>`).join("") || '<p class="muted">Nessun evento leggibile nel file.</p>'}</div>
+    <div class="sheet-f"><span class="spacer"></span><button class="btn" data-action="closemodal">Annulla</button><button class="btn primary" data-action="csvgo" disabled>Importa</button></div>`;
+  csvBtn();
+}
+function csvChange(t) { const r = S.csv[+t.dataset.i]; if (!r) return; if (t.dataset.csv === "on") { r.on = t.checked; csvBtn(); } else r[t.dataset.csv] = t.value; }
+
 /* ================= azioni (delegazione eventi) ================= */
 function shift(dir) {
   if (S.cal === "month") {
@@ -2489,6 +2684,39 @@ function shift(dir) {
 let dragId = null;
 
 const actions = {
+  nbtoggle: (el, e) => { const id = el.dataset.id; if (e?.target.closest?.("a")) { nbMark(id); return; } S.nbOpen = S.nbOpen === id ? "" : id; nbMark(id); render(); },
+  nbreadall: () => { nbAll().forEach((n) => nbMark(n.id)); render(); },
+  nbdel: async (el) => {
+    if (!isAdmin() || !(await ask("Eliminare il comunicato?", "Sparirà dalla Bacheca per tutti.", "Elimina"))) return;
+    const it = nbAll().find((x) => x.id === el.dataset.id); if (!it) return;
+    deleteDoc(it._ann ? doc(db, "announcements", it._ann) : doc(db, "noticeboard", it.id)).then(() => toast("Comunicato eliminato")).catch(fail);
+  },
+  cvvpause: (el) => { if (!isAdmin()) return; const p = el.dataset.v === "1"; setDoc(doc(db, "config", "site"), { cvvSyncPaused: p }, { merge: true }).then(() => toast(p ? "Sincronizzazione in pausa" : "Sincronizzazione ripresa")).catch(fail); },
+  cvvreview: (el) => { if (!isAdmin()) return; setDoc(doc(db, "config", "site"), { cvvReviewMode: el.checked }, { merge: true }).then(() => toast(el.checked ? "Nuovi eventi in revisione" : "Nuovi eventi pubblicati subito")).catch(fail); },
+  evapprove: (el) => { const e = S.pend.find((x) => x.id === el.dataset.id); if (e) approveEvents([e]).then(() => toast("Evento approvato e pubblicato")).catch(fail); },
+  evapproveall: async () => { if (!S.pend.length || !(await ask("Approvare tutti?", `Verranno pubblicati ${S.pend.length} eventi.`, "Approva"))) return; approveEvents([...S.pend]).then(() => toast("Eventi approvati")).catch(fail); },
+  evdiscard: async (el) => { const e = S.pend.find((x) => x.id === el.dataset.id); if (!e || !(await ask("Scartare l'evento?", `“${e.title}” non verrà pubblicato (finisce nel cestino e non viene reimportato).`, "Scarta"))) return; discardEvent(e).then(() => toast("Evento scartato")).catch(fail); },
+  csvopen: () => { S.csv = []; openModal(`<div class="sheet-h"><h3>Importa CSV ClasseViva</h3><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
+    <div id="csvbody"><p class="muted small" style="margin-bottom:10px">Dal registro web scarica l'agenda in CSV (colonne: Tipo, Data common.start, Data common.end, common.allDay, Note, Autore, Classe, Materia) e scegli il file qui. Vedrai un'anteprima prima di salvare.</p>
+    <input type="file" id="csvfile" accept=".csv,text/csv,text/plain"></div>`); },
+  csvall: (el) => { S.csv.forEach((r) => { r.on = el.dataset.v === "1"; }); csvRender(); },
+  csvgo: async (el) => {
+    const rows = S.csv.filter((r) => r.on); if (!rows.length || !isRep()) return;
+    el.disabled = true;
+    try {
+      for (let i = 0; i < rows.length; i += 150) {
+        const b = writeBatch(db), now = serverTimestamp();
+        rows.slice(i, i + 150).forEach((r) => {
+          const ref = doc(collection(db, "events"));
+          b.set(ref, { title: r.title, subjectId: r.subjectId || "", type: r.type, date: r.date, time: r.time || "", endTime: r.endTime || "", endDate: r.endDate || "", description: r.description, topics: "", notes: "", links: [], cvvId: r.cvvId, status: "approved", createdBy: S.user.uid, createdAt: now, updatedAt: now });
+          if (r.names.length) b.set(doc(db, "eventStudents", ref.id), { names: r.names, label: titleNames(r.names), updatedBy: S.user.uid, updatedAt: now });
+        });
+        await b.commit();
+      }
+      await addDoc(collection(db, "changelog"), { byAdmin: isAdmin(), eventId: "", title: "Importazione CSV", type: "altro", subjectId: "", date: todayStr(), action: "created", details: { import: rows.length }, userId: S.user.uid, userName: S.name, at: serverTimestamp() });
+      closeModal(); toast(`Importati ${rows.length} eventi da ClasseViva`);
+    } catch (err) { el.disabled = false; fail(err); }
+  },
   atab: (el) => { S.atab = el.dataset.v; render(); },
   hub: () => calCtl.close(),
   unlock: () => updateDoc(doc(db, "config", "site"), { readOnly: false }).then(() => toast("Rappresentanti sbloccati")).catch(fail),
@@ -3088,6 +3316,7 @@ function bind() {
       d.q = e.target.value;
       $$(".attrow", e.target.closest("[data-att]")).forEach((p) => (p.hidden = !p.dataset.n.includes(needle)));
     }
+    if (e.target.id === "nbq") { S.nbq = e.target.value; const l = $("#nblist"); if (l) l.innerHTML = nbList(); return; }
     if (e.target.id === "q") { S.filters.q = e.target.value; $("#qclear")?.toggleAttribute("hidden", !e.target.value); renderCalBody(); }
   });
   document.addEventListener("change", async (e) => {
@@ -3104,6 +3333,9 @@ function bind() {
     if (t.id === "bkfile") { restoreBackup(t.files[0]); t.value = ""; }
     if (t.id === "fsub") { S.filters.subject = t.value; renderCalBody(); }
     else if (t.id === "ftype") { S.filters.type = t.value; renderCalBody(); }
+    else if (t.id === "forigin") { S.filters.origin = t.value; renderCalBody(); }
+    else if (t.id === "csvfile") { csvLoad(t.files[0]); t.value = ""; }
+    else if (t.dataset?.csv) { csvChange(t); }
     else if (t.id === "icsfile") { impLoad(t.files[0]); }
     else if (t.id === "impfrom" || t.id === "impto") { if (t.id === "impfrom") impFrom = t.value; else impTo = t.value; impRender(); }
     else if (t.dataset?.imp) { impChange(t); }
