@@ -1204,6 +1204,7 @@ function dupSame(a, b) {
   if (ta === tb || (Math.min(ta.length, tb.length) >= 8 && (ta.includes(tb) || tb.includes(ta)))) return true;
   if (a.subjectId && b.subjectId && a.subjectId !== b.subjectId) return false;
   const x = dupTok(a.title), y = dupTok(b.title), common = x.filter((t) => y.includes(t)).length;
+  if (a.subjectId && a.subjectId === b.subjectId && a.type === b.type && common >= 1) return true; // stessa materia, stesso tipo, stesso giorno
   return common >= 2 && common / Math.min(x.length, y.length) >= 0.6;
 }
 function dedupeCvv(list) {
@@ -2737,6 +2738,7 @@ function cvvAdmin() {
     <button class="btn sm ${paused ? "primary" : ""}" data-action="cvvpause" data-v="${paused ? "0" : "1"}">${paused ? "Riprendi" : "Metti in pausa"}</button></div>
     <p class="muted small" style="margin:0 0 10px">Ultima sincronizzazione: <b>${ls ? fdt(ls) : "mai (o non ancora registrata)"}</b>${S.cvvSync ? ` · +${S.cvvSync.lastAddedEvents ?? 0} eventi, +${S.cvvSync.lastAddedNotices ?? 0} circolari` : ""}</p>
     <label class="check"><input type="checkbox" data-action="cvvreview" ${rev ? "checked" : ""}> Metti i nuovi eventi di ClasseViva in revisione</label>
+    <button class="btn sm primary" style="margin:2px 0 10px" data-action="dupscan">${ic("search", 15)} Cerca ed elimina i doppioni</button>
     <label class="check" style="margin-top:8px"><input type="checkbox" data-action="cvvdup" ${S.cfg.cvvShowDuplicates ? "checked" : ""}> Mostra anche i doppioni di ClasseViva</label>
     <p class="muted small" style="margin:4px 0 10px">${S.cfg.cvvShowDuplicates ? "Doppioni visibili." : `Doppioni nascosti ora: <b>${S.dupN || 0}</b>. Se un evento è uguale a uno tuo o a un altro di ClasseViva, resta solo il tuo.`}</p>
     <p class="muted small" style="margin:6px 0 12px">Se attivo, i nuovi eventi restano nascosti finché non li approvi.</p>
@@ -2749,6 +2751,46 @@ async function approveEvents(list) {
     list.slice(i, i + 200).forEach((e) => {
       b.update(doc(db, "events", e.id), { status: "approved", updatedAt: now });
       b.set(doc(collection(db, "changelog")), { byAdmin: false, eventId: e.id, title: e.title, type: e.type, subjectId: e.subjectId || "", date: e.date, action: "created", details: {}, userId: S.user.uid, userName: "ClasseViva", at: now });
+    });
+    await b.commit();
+  }
+}
+// Ricerca doppioni "a richiesta": trova i gruppi, l'admin sceglie cosa eliminare (va nel cestino).
+function findDuplicates() {
+  const byDate = new Map();
+  S.evRaw.filter((e) => e.status !== "pending").forEach((e) => { if (!byDate.has(e.date)) byDate.set(e.date, []); byDate.get(e.date).push(e); });
+  const own = (a, b) => norm(a.title).trim() === norm(b.title).trim() && a.type === b.type && JSON.stringify([...studsOf(a.id)].sort()) === JSON.stringify([...studsOf(b.id)].sort());
+  const groups = [];
+  for (const list of byDate.values()) {
+    if (list.length < 2) continue;
+    list.sort((x, y) => (!!x.cvvId - !!y.cvvId) || (x.id < y.id ? -1 : 1));
+    const kept = [], map = new Map();
+    list.forEach((e) => {
+      const k = kept.find((q) => (q.cvvId || e.cvvId ? dupSame(q, e) : own(q, e)));
+      if (!k) { kept.push(e); return; }
+      if (!map.has(k.id)) map.set(k.id, { keep: k, dups: [] });
+      map.get(k.id).dups.push(e);
+    });
+    groups.push(...map.values());
+  }
+  return groups.sort((a, b) => (a.keep.date < b.keep.date ? -1 : 1));
+}
+const dupLine = (e, tag) => `<b>${esc(e.title)}</b><br><span class="muted small">${esc(longDate(e.date))} · ${esc(subj(e.subjectId).name || "—")} · ${esc((TYPES[e.type] || TYPES.altro).label || e.type)} · ${tag}${studsOf(e.id).length ? " · " + esc(studsOf(e.id).length + " nomi") : ""}</span>`;
+function dupModal() {
+  const g = S.dupFound || [], n = g.reduce((t, x) => t + x.dups.length, 0);
+  openModal(`<div class="sheet-h"><h3>Doppioni trovati</h3><button class="icon-btn" data-action="closemodal" aria-label="Chiudi">${ic("x")}</button></div>
+    ${g.length ? `<p class="muted small">Per ogni gruppo resta l'evento sopra (il tuo, se c'è). Gli altri sono spuntati per l'eliminazione: togli la spunta a quelli che vuoi tenere. Finiscono nel cestino e si possono ripristinare.</p>
+    ${g.map((x, i) => `<div class="card" style="padding:10px;margin:8px 0"><div style="padding-bottom:6px;border-bottom:1px solid var(--line,#ddd)">✅ Resta: ${dupLine(x.keep, x.keep.cvvId ? "ClasseViva" : "nostro")}</div>
+      ${x.dups.map((d) => `<label class="check" style="align-items:flex-start;margin-top:8px"><input type="checkbox" data-action="dupchk" data-dup="${d.id}" checked><span>🗑 Elimina: ${dupLine(d, d.cvvId ? "ClasseViva" : "nostro")}</span></label>`).join("")}</div>`).join("")}
+    <div class="sheet-f"><button class="btn" data-action="closemodal">Annulla</button><span class="spacer"></span><button class="btn danger" id="dupgo" data-action="dupgo">${ic("trash", 15)} Elimina selezionati (<span id="dupn">${n}</span>)</button></div>` : '<p style="padding:18px 4px">Nessun doppione trovato. 🎉</p>'}`);
+}
+async function trashEvents(list) {
+  for (let i = 0; i < list.length; i += 120) {
+    const b = writeBatch(db);
+    list.slice(i, i + 120).forEach((e) => {
+      b.delete(doc(db, "events", e.id));
+      b.set(doc(db, "trash", e.id), { ...evData(e), ...(e.cvvId ? { cvvId: e.cvvId } : {}), deletedAt: serverTimestamp(), deletedBy: S.user.uid });
+      if (S.evStud[e.id]) b.delete(doc(db, "eventStudents", e.id));
     });
     await b.commit();
   }
@@ -2875,6 +2917,15 @@ const actions = {
     deleteDoc(it._ann ? doc(db, "announcements", it._ann) : doc(db, "noticeboard", it.id)).then(() => toast("Comunicato eliminato")).catch(fail);
   },
   cvvpause: (el) => { if (!isAdmin()) return; const p = el.dataset.v === "1"; setDoc(doc(db, "config", "site"), { cvvSyncPaused: p }, { merge: true }).then(() => toast(p ? "Sincronizzazione in pausa" : "Sincronizzazione ripresa")).catch(fail); },
+  dupscan: () => { if (!isAdmin()) return; S.dupFound = findDuplicates(); dupModal(); },
+  dupchk: () => { const n = document.querySelectorAll("input[data-dup]:checked").length, c = $("#dupn"); if (c) c.textContent = n; },
+  dupgo: async () => {
+    if (!isAdmin()) return;
+    const ids = new Set([...document.querySelectorAll("input[data-dup]:checked")].map((x) => x.dataset.dup)), list = S.evRaw.filter((e) => ids.has(e.id));
+    if (!list.length) { toast("Nessun evento selezionato."); return; }
+    if (!(await ask("Eliminare i doppioni?", `${list.length} ${list.length === 1 ? "evento andrà" : "eventi andranno"} nel cestino e ClasseViva non li reimporterà. Puoi ripristinarli dal cestino.`, "Elimina"))) return;
+    try { await trashEvents(list); toast(`${list.length} doppioni eliminati`); } catch (err) { fail(err); }
+  },
   cvvdup: (el) => { if (!isAdmin()) return; setDoc(doc(db, "config", "site"), { cvvShowDuplicates: el.checked }, { merge: true }).then(() => toast(el.checked ? "Doppioni visibili" : "Doppioni nascosti")).catch(fail); },
   cvvreview: (el) => { if (!isAdmin()) return; setDoc(doc(db, "config", "site"), { cvvReviewMode: el.checked }, { merge: true }).then(() => toast(el.checked ? "Nuovi eventi in revisione" : "Nuovi eventi pubblicati subito")).catch(fail); },
   evapprove: (el) => { const e = S.pend.find((x) => x.id === el.dataset.id); if (e) approveEvents([e]).then(() => toast("Evento approvato e pubblicato")).catch(fail); },
