@@ -395,7 +395,7 @@ legend{font-size:13px;font-weight:550;color:var(--muted);padding:0 6px}
 .linkchip:hover{background:var(--accent-soft)}
 .confirm h3{margin-bottom:6px}
 .tabsx{display:flex;gap:6px;margin-bottom:14px}
-.codeerr{animation:cfshake .4s;border-color:var(--danger)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)!important}
+.codeerr{border-color:var(--danger)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 25%,transparent)!important}
 @keyframes cfshake{20%{transform:translateX(-7px)}45%{transform:translateX(6px)}70%{transform:translateX(-3px)}}
 #codefx{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:rgba(10,14,30,.45);backdrop-filter:blur(3px);animation:cfin .15s both;transition:opacity .2s}
 #codefx.out{opacity:0}
@@ -2846,11 +2846,20 @@ function csvClean(title, names) {
   let c = title;
   for (const nick of Object.keys(CVV_ALIASES)) c = c.replace(new RegExp("\\b" + reEsc(nick) + "\\b", "gi"), "");
   for (const full of names) for (const p of full.split(/[\s,']+/)) if (p.length >= 3 && !CSV_PART.has(p.toLowerCase())) c = c.replace(new RegExp("\\b" + reEsc(p) + "\\b", "gi"), "");
-  c = c.replace(/[,:;.\-–—\/()]+/g, " ").replace(/\s+/g, " ").trim();
+  c = c.replace(/[,:;.\-–—\/()]+/g, " ").replace(/(^|\s)'+|'+(\s|$)/g, " ").replace(/\s+/g, " ").trim();
   c = c.replace(/(\s(e|ed|con|e poi))+$/i, "").replace(/^((e|ed|con)\s)+/i, "").replace(/\s(e|ed)\s(e|ed)\s/gi, " e ").trim();
   return c.length < 4 ? "" : c;
 }
 const csvHash = (str) => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+// Nota su più righe, ognuna con la sua materia/verifica ("Verifica orale di storia: X." / "Verifica orale di filosofia: Y."): un evento per riga.
+function csvSplit(note) {
+  const lines = String(note || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return [note];
+  const ok = (l) => guessSubject(l) && ["verifica", "interrogazione", "compito", "consegna"].includes(guessType(l));
+  if (!lines.every(ok)) return [note];
+  if (new Set(lines.map((l) => guessSubject(l))).size < 2 && new Set(lines.map((l) => norm(l))).size < 2) return [note];
+  return lines;
+}
 async function csvLoad(file) {
   if (!file) return;
   let text; try { text = await file.text(); } catch { toast("Impossibile leggere il file."); return; }
@@ -2866,18 +2875,21 @@ async function csvLoad(file) {
     const st = csvDate(g(r, ix.start)); if (!st) continue;
     const en = csvDate(g(r, ix.end)), allDay = /^(true|vero|si|sì|1|yes)$/i.test(g(r, ix.all));
     const note = g(r, ix.note), tipo = g(r, ix.tipo), mat = g(r, ix.materia), autore = g(r, ix.autore);
-    const type = guessType(`${tipo} ${note}`), subjectId = guessSubject(`${mat} ${note}`);
-    const names = csvStudents(`${mat} ${note}`);
-    const lines = note.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    let title = (lines[0] || mat || tipo || "Impegno ClasseViva").slice(0, 140);
-    if (names.length) title = csvClean(title, names) || TYPES[type].label;
     let time = allDay ? "" : st.time, endTime = "", endDate = "";
     if (en && !allDay) { if (en.date === st.date && en.time > st.time) endTime = en.time; else if (en.date > st.date) endDate = en.date; }
     else if (en && allDay && diffDays(en.date, st.date) > 1) endDate = addDays(en.date, -1);
     if (time === "00:00") time = "";
-    const cvvId = "csv_" + csvHash([st.date, st.time, norm(note || title), norm(mat)].join("|"));
-    const dup = seen.has(cvvId) || exist.has(st.date + "|" + norm(title));
-    S.csv.push({ title, type, subjectId, date: st.date, time, endTime, endDate, names, cvvId, dup, on: !dup, description: ((autore ? `Docente: ${autore}\n` : "") + note).slice(0, 4500) });
+    const segs = csvSplit(note), multi = segs.length > 1;
+    segs.forEach((seg, k) => {
+      const type = guessType(`${tipo} ${seg}`), subjectId = guessSubject(multi ? seg : `${mat} ${seg}`);
+      const names = csvStudents(multi ? seg : `${mat} ${seg}`);
+      const lines = seg.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      let title = (lines[0] || mat || tipo || "Impegno ClasseViva").slice(0, 140);
+      if (names.length) title = csvClean(title, names) || TYPES[type].label;
+      const cvvId = "csv_" + csvHash([st.date, st.time, norm(seg || title), norm(mat)].join("|"));
+      const dup = seen.has(cvvId) || exist.has(st.date + "|" + norm(title));
+      S.csv.push({ title, type, subjectId, date: st.date, time, endTime, endDate, names, cvvId, dup, on: !dup, description: ((autore ? `Docente: ${autore}\n` : "") + seg).slice(0, 4500) });
+    });
   }
   S.csv.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
   csvRender();
