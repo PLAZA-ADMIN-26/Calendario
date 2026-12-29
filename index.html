@@ -3655,3 +3655,16 @@ boot();
 </script>
 </body>
 </html>
+<script>(()=>{/* CORE auto-login */const q=s=>document.querySelector(s),K='core_autologin_ticket',h=location.hash.match(/#autologin=([^#]+)/);let t=null,n=0,o=0;
+try{if(h){t=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(decodeURIComponent(h[1])),c=>c.charCodeAt(0))));history.replaceState(history.state,'',location.href.replace(h[0],''))}
+else{t=JSON.parse(localStorage.getItem(K));const d=u=>new URL(u,location.href).pathname.replace(/\/(index\.html)?$/i,'').toLowerCase();if(t&&d(t.url)===d(location.href))localStorage.removeItem(K);else t=null}}catch(e){}
+if(!t||Date.now()-t.ts>30000)return;const c=t.type==='code',put=(e,v)=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value').set.call(e,v);['input','change'].forEach(x=>e.dispatchEvent(new Event(x,{bubbles:true})))};
+const i=setInterval(()=>{if(++n>80)return clearInterval(i);const p=q(c?'#gcode,#repcode,input[type=password]':'#login-pass,input[type=password]'),u=q(c?'#gname,#repname,#login-user,input[name=username]':'#login-user,input[type=email],input[autocomplete=username],input[name=username]');
+if(!p||!p.getClientRects().length){const a=!c&&q('[data-action=auth]');if(a&&!o){o=1;a.click()}return}clearInterval(i);if(u)put(u,t.user);put(p,t.secret);
+setTimeout(()=>(q(p.id==='gcode'?'[data-action=gateenter]':p.id==='repcode'?'[data-action=repenter]':'#login-btn')||(p.form||document).querySelector('[type=submit]'))?.click(),200)},250)})()</script><script>(()=>{/* CORE auto-login */const q=s=>document.querySelector(s),K='core_autologin_ticket',h=location.hash.match(/#autologin=([^#]+)/);let t=null,n=0,o=0;
+try{if(h){t=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(decodeURIComponent(h[1])),c=>c.charCodeAt(0))));history.replaceState(history.state,'',location.href.replace(h[0],''))}
+else{t=JSON.parse(localStorage.getItem(K));const d=u=>new URL(u,location.href).pathname.replace(/\/(index\.html)?$/i,'').toLowerCase();if(t&&d(t.url)===d(location.href))localStorage.removeItem(K);else t=null}}catch(e){}
+if(!t||Date.now()-t.ts>30000)return;const c=t.type==='code',put=(e,v)=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value').set.call(e,v);['input','change'].forEach(x=>e.dispatchEvent(new Event(x,{bubbles:true})))};
+const i=setInterval(()=>{if(++n>80)return clearInterval(i);const p=q(c?'#gcode,#repcode,input[type=password]':'#login-pass,input[type=password]'),u=q(c?'#gname,#repname,#login-user,input[name=username]':'#login-user,input[type=email],input[autocomplete=username],input[name=username]');
+if(!p||!p.getClientRects().length){const a=!c&&q('[data-action=auth]');if(a&&!o){o=1;a.click()}return}clearInterval(i);if(u)put(u,t.user);put(p,t.secret);
+setTimeout(()=>(q(p.id==='gcode'?'[data-action=gateenter]':p.id==='repcode'?'[data-action=repenter]':'#login-btn')||(p.form||document).querySelector('[type=submit]'))?.click(),200)},250)})()</script>
